@@ -26,6 +26,9 @@ for(let i=0;i<135;i++){const x=(rnd()-.5)*465,z=(rnd()-.5)*465,w=9+rnd()*13,d=8+
 const trunk=mat(0x66503b),leaves=[mat(0x506347),mat(0x617348),mat(0x435e49)];const treeGeo=new T.IcosahedronGeometry(2.6,0);for(let i=0;i<150;i++){const x=(rnd()-.5)*560,z=(rnd()-.5)*560;if(nearest(x,z).distance<12||Math.abs(x)<190&&Math.abs(z)<175)continue;box(.45,3,.45,trunk,x,1.5,z);const t=new T.Mesh(treeGeo,leaves[i%3]);t.position.set(x,4,z);t.scale.set(1,1.25+rnd()*.5,1);scene.add(t)}
 const poleMat=mat(0x626c70),lampMat=new T.MeshBasicMaterial({color:0xf5e7bd});
 for(let i=12;i<N;i+=20){const p=samples[i];for(const side of [-1,1]){const x=p.x+p.nx*10.3*side,z=p.z+p.nz*10.3*side;box(.16,6,.16,poleMat,x,3,z);const arm=box(.12,.14,2.5,poleMat,x-p.nx*side*1.1,6,z-p.nz*side*1.1);arm.rotation.y=Math.atan2(p.nx,p.nz);box(.55,.17,.5,lampMat,x-p.nx*side*2.1,5.9,z-p.nz*side*2.1)}}
+// Batch static scenery into instanced meshes to keep mobile draw calls low.
+const groups=new Map();for(const o of [...scene.children]){if(!o.isMesh||o.geometry.type!=='BoxGeometry')continue;const p=o.geometry.parameters;o.updateMatrix();const m=o.matrix.clone().scale(new T.Vector3(p.width,p.height,p.depth));if(!groups.has(o.material))groups.set(o.material,[]);groups.get(o.material).push(m);scene.remove(o);o.geometry.dispose()}
+const unit=new T.BoxGeometry(1,1,1);for(const [m,matrices] of groups){const batch=new T.InstancedMesh(unit,m,matrices.length);matrices.forEach((matrix,i)=>batch.setMatrixAt(i,matrix));batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();scene.add(batch)}
 const car=new T.Group();scene.add(car);const paint=mat(0xc2cbd1,.27),blue=mat(0x204d79,.38),glass=mat(0x263d4a,.24),rubber=mat(0x171b20),metal=mat(0x969fa3,.32),red=new T.MeshBasicMaterial({color:0xff3025}),head=new T.MeshBasicMaterial({color:0xfff5d8});
 box(1.94,.42,4.3,paint,0,.57,0,car);box(1.86,.2,4.1,paint,0,.83,0,car);box(1.95,.22,.43,dark,0,.47,-1.99,car);box(1.95,.22,.38,dark,0,.47,2.02,car);
 function wedge(m){const v=[-.82,.89,-1.27,.82,.89,-1.27,-.82,.89,1.04,.82,.89,1.04,-.66,1.43,-.72,.66,1.43,-.72,-.66,1.43,.35,.66,1.43,.35];const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setIndex([0,4,5,0,5,1,2,3,7,2,7,6,0,2,6,0,6,4,1,5,7,1,7,3,4,6,7,4,7,5]);g.computeVertexNormals();const o=new T.Mesh(g,m);m.side=T.DoubleSide;car.add(o)}wedge(glass);box(1.36,.07,1.1,paint,0,1.45,-.185,car);
@@ -52,19 +55,18 @@ $('pause').onclick=pause;$('reset').onclick=()=>{if(running)resetCar(false)};
 $('start').onclick=()=>{if(!started){resetCar(true);started=true}$('menu').classList.add('hidden');running=true;clear();lastFrame=performance.now()};
 function step(dt){const braking=input.brake,gas=(input.gas||$('auto').checked)&&!braking,turn=(input.right?1:0)-(input.left?1:0);
 let n=nearest(x,z);off=Math.abs(n.offset)>W;boosting=input.boost&&gas&&nitro>.003&&v>8&&!off;
-if(boosting)nitro=Math.max(0,nitro-dt*.23);else nitro=Math.min(1,nitro+dt*.055);
+if(boosting)nitro=Math.max(0,nitro-dt*.23);else if(!input.boost)nitro=Math.min(1,nitro+dt*.055);
 const max=boosting?78:61;const accel=gas?(13.5*(1-Math.min(Math.abs(v)/max,.95))+(boosting?7:0)):0;
-if(braking){v-=Math.sign(v)*Math.min(Math.abs(v),dt*24);if(Math.abs(v)<.1&&!$('auto').checked)v=-3*dt}else if(gas)v+=accel*dt;else v*=Math.exp(-dt*.26);
-if(braking&&!$('auto').checked&&v<0)v=Math.max(-8,v-dt*4);
-if(off)v*=Math.exp(-dt*1.5);if(v>max)v=Math.max(max,v-dt*8);v=clamp(v,-8,78);
-steer+=(turn-steer)*(1-Math.exp(-dt*8));const turnRate=(.2+1.45/(1+Math.abs(v)*.035))*clamp(Math.abs(v)/3,0,1);heading=wrap(heading+steer*turnRate*dt*(v<0?-1:1));
+if(braking){v=Math.max(0,v-dt*24)}else if(gas)v+=accel*dt;else v*=Math.exp(-dt*.26);
+if(off)v*=Math.exp(-dt*1.5);if(v>max)v=Math.max(max,v-dt*8);v=clamp(v,0,78);
+steer+=(turn-steer)*(1-Math.exp(-dt*8));const turnRate=(.2+1.45/(1+Math.abs(v)*.035))*clamp(Math.abs(v)/3,0,1);heading=wrap(heading-steer*turnRate*dt);
 x+=Math.sin(heading)*v*dt;z+=Math.cos(heading)*v*dt;n=nearest(x,z);
 if(Math.abs(n.offset)>W+6){const limit=Math.sign(n.offset)*(W+6);x=n.p.x+n.p.nx*limit;z=n.p.z+n.p.nz*limit;v*=.52;lapValid=false;message('OFF COURSE · LAP INVALID',1.5)}
 let delta=n.index-lastIndex;if(delta>N/2)delta-=N;if(delta< -N/2)delta+=N;
 if(Math.abs(delta)<N/8)progress+=delta;lastIndex=n.index;elapsed+=dt;
 if(progress>=N&&n.index<12){const t=elapsed;if(lapValid&&(!best||t<best)){best=t;save('mh-best',best);message('NEW BEST · '+format(t),3)}else message((lapValid?'LAP ':'INVALID LAP · ')+format(t),2.5);lap++;progress-=N;elapsed=0;lapValid=true;$('lap').textContent=lap}
 if(progress< -15&&noticeTime<=0)message('WRONG WAY',.8);
-car.position.set(x,.025,z);car.rotation.y=heading;for(const w of wheels)w.rotation.x+=v*dt/.36;for(const w of frontWheels)w.rotation.y=steer*.35;for(const f of boostFlames)f.visible=boosting;
+car.position.set(x,.025,z);car.rotation.y=heading;for(const w of wheels)w.rotation.x+=v*dt/.36;for(const w of frontWheels)w.rotation.y=-steer*.35;for(const f of boostFlames)f.visible=boosting;
 if(noticeTime>0){noticeTime-=dt;if(noticeTime<=0)$('notice').textContent=''}
 }
 const map=$('map'),ctx=map.getContext('2d');function drawMap(){const s=.27,cx=map.width/2,cy=map.height/2;ctx.clearRect(0,0,map.width,map.height);ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();samples.forEach((p,i)=>i?ctx.lineTo(cx+p.x*s,cy+p.z*s):ctx.moveTo(cx+p.x*s,cy+p.z*s));ctx.closePath();ctx.strokeStyle='#66737b';ctx.lineWidth=6;ctx.stroke();ctx.strokeStyle='#b9c3c8';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#f6b34e';ctx.fillRect(cx+samples[0].x*s-2,cy+samples[0].z*s-2,4,4);ctx.save();ctx.translate(cx+x*s,cy+z*s);ctx.rotate(-heading);ctx.beginPath();ctx.moveTo(0,6);ctx.lineTo(-3.5,-3);ctx.lineTo(3.5,-3);ctx.closePath();ctx.fillStyle='#75d4ff';ctx.fill();ctx.restore()}
