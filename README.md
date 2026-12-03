@@ -1,2 +1,21 @@
-# most-hunted
-Nostalgia NFSMW2005
+# Most Hunted
+
+An original, mobile-first 3D arcade street-racing game inspired by the spirit of 2000s street racers. No EA assets or code.
+
+## V0.1 — Driving prototype
+- Industrial Loop: closed 3D circuit, daytime industrial surroundings, original silver coupe.
+- Touch steering, gas, brake, nitrous; optional automatic acceleration.
+- Keyboard: WASD / arrows, Shift = nitrous, Esc = pause, R = restart time trial.
+- In-game reset puts you back on the road and invalidates the current lap. Best valid lap is saved locally.
+- Chase camera, speedometer (mph), minimap and rechargeable nitrous.
+
+## Play
+Publish the root of main through Settings > Pages > Deploy from a branch > main / (root).
+Open the resulting HTTPS URL. Add to Home Screen on mobile. Landscape recommended.
+The first launch requires internet to load the pinned Three.js module from jsDelivr.
+The service worker caches the app for offline use after successful loading.
+
+## Roadmap
+V0.2 opponent AI and races; V0.3 police pursuits; V0.4 garage; V0.5 rival ladder; V0.6 open world.
+
+This is a handling prototype, not a recreation of the original game. Car, environment and UI are procedural/original.

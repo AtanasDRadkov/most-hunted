@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Most Hunted",
+  "short_name": "Most Hunted",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#151a20",
+  "theme_color": "#151a20",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
