@@ -2,6 +2,11 @@
 
 An original, mobile-first 3D arcade street-racing game inspired by the spirit of 2000s street racers. No EA assets or code.
 
+## V0.6 — Rockridge City
+- Free Roam: a connected grid, perimeter highway, four named areas plus downtown, eight civilian cars, building and traffic contact, two safehouse markers. Stop near a green marker and tap the house button to return to the menu.
+- Three timed city routes with sequential yellow checkpoint rings, saved personal bests, and a one-time cash prize for beating each target.
+- Original race, pursuit, time trial and Blacklist modes still use Industrial Loop; city police and city opponent races are future work.
+
 ## V0.5 — Blacklist career
 - Fifteen original rivals (#15 through #1), cumulative Quick Race wins, successful police escapes, banked bounty and highest escaped heat requirements. Existing career statistics count.
 - Unlock the current rival's two-lap head-to-head challenge; defeat them to advance and receive a cash prize. Boss pace is independent of Quick Race difficulty. No payout for a loss, no replay farming.
@@ -39,6 +44,6 @@ The first launch requires internet to load the pinned Three.js module from jsDel
 The service worker caches the app for offline use after successful loading.
 
 ## Roadmap
-V0.6 open world.
+City races and pursuits, improved visuals and audio.
 
 This is an early racing game, not a recreation of the original game. Car, environment and UI are procedural/original.

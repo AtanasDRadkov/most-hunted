@@ -134,3 +134,14 @@ body.garage-open,body.garage-open #game{touch-action:pan-y}
 .garage-cars{grid-template-columns:repeat(4,1fr)}
 @media(orientation:portrait){.career-content{grid-template-columns:1fr}.career-list{grid-template-columns:repeat(3,1fr)}.garage-cars{grid-template-columns:repeat(2,1fr)}}
 @media(orientation:landscape) and (max-height:420px){.race-menu .brand h1{font-size:40px;margin:5px 0}.menu-actions .help{display:none}.menu-actions .secondary{padding:7px;margin-top:5px}.menu-actions .primary{padding:9px}.race-menu .profile{font-size:9px}.rival-item{padding:5px 4px}.milestone{margin:5px 0}.career-shell{padding:0 8px}.garage-car{padding:5px 3px}}
+
+/* V0.6 City mode retains the existing rendering and touch layout. */
+.city-button{border-color:#61b69d;color:#a1e1c9}
+#city-hud{font-size:10px;line-height:1.4;max-width:145px}
+#city-district{color:#a1e1c9;font-size:12px}#city-objective{color:#f6b34e;font-weight:700}
+#safehouse:disabled{opacity:.35}#safehouse:not(:disabled){color:#61d9ac;border-color:#61d9ac}
+.city-menu-card{width:min(700px,100%);display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center}
+.city-route{display:block;text-align:left;width:100%;background:#25323d;border:1px solid #ffffff25;border-radius:7px;padding:9px;margin:7px 0}
+.city-route strong,.city-route small{display:block}.city-route small{font-size:10px;color:#c4cdd1;margin-top:3px}
+#city-reward{color:#f6b34e}
+@media(orientation:portrait){.city-menu-card{grid-template-columns:1fr;gap:12px}}
