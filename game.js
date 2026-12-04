@@ -57,6 +57,13 @@ const boostFlames=[];for(const x of [-.65,.65]){const f=new T.Mesh(new T.ConeGeo
 const bots=RIVALS.map((r,i)=>{const model=car.clone(true),body=mat(r.color,.28),stripeMat=mat(i===1?0xabb6be:0x242b32,.4);
  model.traverse(o=>{if(o.isMesh){if(o.material===paint)o.material=body;else if(o.material===blue)o.material=stripeMat;}});
  scene.add(model);model.visible=false;return {...r,id:i+1,model,distance:0,lane:0,targetLane:0,speed:0,finish:null,pose:null,cooldown:0};});
+const playerScene=new T.Scene();
+const playerCamera=new T.PerspectiveCamera(62,innerWidth/innerHeight,.2,650);
+playerScene.add(new T.HemisphereLight(0xe0edff,0x867652,2.05));
+const playerSun=new T.DirectionalLight(0xffe2b1,2.25);playerSun.position.set(-90,130,45);playerScene.add(playerSun);
+// Keep the player's shadow in the world, not in the foreground pass.
+scene.add(shadow);playerScene.add(car);
+renderer.autoClear=false;
 const input={left:false,right:false,gas:false,brake:false,boost:false};
 const keys=new Set(),pointer=new Map(),touchBank=new Map(),touchTools=new Map();
 const buttons=[...document.querySelectorAll('[data-control]')];
@@ -233,11 +240,19 @@ function updateChaseCamera(dt){
  const fx=Math.sin(heading),fz=Math.cos(heading);
  camera.position.set(x-fx*distance,height,z-fz*distance);
  camera.lookAt(x+fx*4,1.2,z+fz*4);
+ // Identical relative view, but expressed in local coordinates to keep the
+ // player in a fixed lower-center screen position for every world heading.
+ playerCamera.position.set(0,height,-distance);
+ playerCamera.lookAt(0,1.2,4);
+ car.position.set(0,.025,0);car.rotation.y=0;car.visible=true;
+ shadow.position.set(x,.04,z);shadow.rotation.set(-Math.PI/2,0,heading);
+ playerSun.position.set(-90*Math.cos(heading)-45*Math.sin(heading),130,-90*Math.sin(heading)+45*Math.cos(heading));
  const fov=62+cameraSpeed*.09;
  if(Math.abs(camera.fov-fov)>.01){camera.fov=fov;camera.updateProjectionMatrix()}
+ if(Math.abs(playerCamera.fov-fov)>.01){playerCamera.fov=fov;playerCamera.updateProjectionMatrix()}
 }
 let lastFrame=performance.now();
-function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-lastFrame)/1000,.05);lastFrame=now;if(running){let remain=dt;while(remain>0&&running){const h=Math.min(remain,1/90);if(mode==='race')raceStep(h);else step(h);remain-=h}}else if(screen==='results'&&race&&bots.some(b=>b.finish===null)){let remain=dt*4;while(remain>0){const h=Math.min(remain,1/45);race.clock+=h;updateBots(h,false);remain-=h}renderResults()}updateChaseCamera(dt);$('mph').textContent=Math.round(Math.abs(v)*2.23694);$('time').textContent=format(elapsed);$('best').textContent=best?format(best):'--:--.--';$('surface').textContent=off?'OFF ROAD':'ASPHALT';$('nitro').style.width=(nitro*100)+'%';drawMap();renderer.render(scene,camera)}
-function resizeGame(){const w=$('world').clientWidth,h=$('world').clientHeight;if(!w||!h)return;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}addEventListener('resize',resizeGame);if(window.visualViewport)window.visualViewport.addEventListener('resize',resizeGame);resizeGame();
+function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-lastFrame)/1000,.05);lastFrame=now;if(running){let remain=dt;while(remain>0&&running){const h=Math.min(remain,1/90);if(mode==='race')raceStep(h);else step(h);remain-=h}}else if(screen==='results'&&race&&bots.some(b=>b.finish===null)){let remain=dt*4;while(remain>0){const h=Math.min(remain,1/45);race.clock+=h;updateBots(h,false);remain-=h}renderResults()}updateChaseCamera(dt);$('mph').textContent=Math.round(Math.abs(v)*2.23694);$('time').textContent=format(elapsed);$('best').textContent=best?format(best):'--:--.--';$('surface').textContent=off?'OFF ROAD':'ASPHALT';$('nitro').style.width=(nitro*100)+'%';drawMap();renderer.clear(true,true,true);renderer.render(scene,camera);renderer.clearDepth();renderer.render(playerScene,playerCamera)}
+function resizeGame(){const w=$('world').clientWidth,h=$('world').clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();playerCamera.aspect=w/h;playerCamera.updateProjectionMatrix()}addEventListener('resize',resizeGame);if(window.visualViewport)window.visualViewport.addEventListener('resize',resizeGame);resizeGame();
 showMenu();$('start').disabled=false;$('trial').disabled=false;$('start').textContent='QUICK RACE';requestAnimationFrame(frame);
 }
