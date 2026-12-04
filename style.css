@@ -200,3 +200,13 @@ html,body,#game{touch-action:pan-y}
 
 /* Compact pursuit HUD when district information and heat are both visible. */
 #city-hud:has(~ #pursuit-hud:not([hidden])){font-size:9px}
+
+/* Portable saves: native text selection and editing in both iOS contexts. */
+.save-card{width:min(730px,100%);text-align:left;padding:12px 16px}
+.save-card h2{font-size:24px}.save-card h3{font-size:14px;letter-spacing:1px;margin:8px 0;color:#f6b34e}
+.save-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.save-grid>div{min-width:0}.save-card textarea{display:block;width:100%;resize:vertical;min-height:85px;max-height:180px;border:1px solid #ffffff40;border-radius:7px;padding:9px;background:#182129;color:#e6eef2;font:16px ui-monospace,monospace;touch-action:auto;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default;overflow-wrap:anywhere}
+.save-card .primary{width:100%;max-width:none;font-size:12px;margin-top:7px;padding:10px}
+#save-current,#save-preview{font-size:12px;border:1px solid #ffffff30;border-radius:7px;padding:8px;line-height:1.5}
+#save-preview{color:#f6cf87}#save-status{font-size:12px;color:#a1e1c9;min-height:1.4em}
+@media(orientation:portrait){.save-grid{grid-template-columns:1fr;gap:12px}.save-card{padding:8px 10px}}

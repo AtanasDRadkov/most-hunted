@@ -718,6 +718,47 @@ function saveCityPosition(){if(mode!=='city'||!city||city.route||pursuit)return;
 function selectDestination(id){hub.destination=validDestination(id)?id:null;persistHub();refreshGPS()}
 function refreshGPS(){if(hub.destination&&!validDestination(hub.destination)){hub.destination=null;persistHub()}gps=hubGPS(x,z,hubPoint(hub.destination));gpsTick=0}
 let cityRecords={};try{const r=JSON.parse(read('mh-city-records-v3','{}'));for(const a of CITY_ROUTES)if(Number.isFinite(r[a.id])&&r[a.id]>0)cityRecords[a.id]=r[a.id]}catch{}
+// Portable saves contain only this game's allowlisted persistent state.
+const SAVE_KEYS=['mh-auto','mh-difficulty','mh-garage','mh-cash','mh-career','mh-stats','mh-city-hub','mh-city-records','mh-city-records-v2','mh-city-records-v3','mh-best'];
+const SAVE_BACKUP='mh-save-backup-v1',SAVE_PREFIX='MH1:';
+function saveObject(value){return !!value&&typeof value==='object'&&!Array.isArray(value)}
+function saveNumber(value,max=Number.MAX_SAFE_INTEGER){return typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=max}
+function encodeSave(data){return SAVE_PREFIX+JSON.stringify({game:'most-hunted',schema:1,data})}
+function parseSave(code){
+ if(typeof code!=='string'||code.length>100000||!code.trim().startsWith(SAVE_PREFIX))throw Error('Not a Most Hunted save code.');
+ let raw;try{raw=JSON.parse(code.trim().slice(SAVE_PREFIX.length))}catch{throw Error('Incomplete or invalid save code. Copy the entire code.')}
+ if(!saveObject(raw)||raw.game!=='most-hunted'||raw.schema!==1||!saveObject(raw.data))throw Error('Unsupported save version.');
+ const d=raw.data;
+ for(const k of Object.keys(d))if(!SAVE_KEYS.includes(k)||typeof d[k]!=='string')throw Error('Unexpected save field.');
+ function obj(k){let v;try{v=JSON.parse(d[k])}catch{throw Error('Invalid '+k.slice(3)+' data.')}if(!saveObject(v))throw Error('Invalid '+k.slice(3)+' data.');return v}
+ for(const k of ['mh-garage','mh-career','mh-stats','mh-city-hub','mh-city-records-v3','mh-best','mh-cash','mh-auto','mh-difficulty'])if(!Object.hasOwn(d,k))throw Error('Save is missing '+k.slice(3)+'.');
+ const g=obj('mh-garage'),c=obj('mh-career'),s=obj('mh-stats'),h=obj('mh-city-hub');
+ if(!saveNumber(g.cash)||!Number.isInteger(g.cash)||!saveObject(g.owned)||!Object.hasOwn(g.owned,'coupe')||!Object.hasOwn(g.owned,g.selected))throw Error('Invalid garage data.');
+ for(const [id,r] of Object.entries(g.owned)){
+  if(!carById(id)||!saveObject(r)||!Number.isInteger(r.paint)||!saveNumber(r.paint,0xffffff)||UPGRADES.some(u=>!Number.isInteger(r[u.id])||!saveNumber(r[u.id],3)))throw Error('Invalid vehicle or upgrade data.');
+ }
+ if(!Number.isInteger(c.cleared)||!saveNumber(c.cleared,LADDER.length))throw Error('Invalid Blacklist progress.');
+ for(const k of Object.keys(statsDefaults))if(!saveNumber(s[k]))throw Error('Invalid career statistics.');
+ if(!Number.isInteger(s.highest)||s.highest>5)throw Error('Invalid heat level.');
+ if(!Number.isInteger(h.layout)||!saveObject(h.pose)||!['x','z','heading'].every(k=>Number.isFinite(h.pose[k]))||!(h.destination===null||typeof h.destination==='string'))throw Error('Invalid city location.');
+ for(const k of ['mh-city-records','mh-city-records-v2','mh-city-records-v3'])if(Object.hasOwn(d,k)){const r=obj(k);if(Object.values(r).some(v=>!saveNumber(v)||v===0))throw Error('Invalid city records.')}
+ if(!saveNumber(Number(d['mh-best']))||Number(d['mh-cash'])!==g.cash||!['0','1'].includes(d['mh-auto'])||!Object.hasOwn(DIFFICULTY,d['mh-difficulty']))throw Error('Invalid settings or balance.');
+ return {data:Object.fromEntries(SAVE_KEYS.filter(k=>Object.hasOwn(d,k)).map(k=>[k,d[k]])),garage:g,career:c,stats:s}
+}
+function transferSave(storage,next,backupCode){
+ // Roll back the write if storage is unavailable or full. Never clear
+ // unrelated browser data. Preserve the previous save before replacement.
+ const keys=[...SAVE_KEYS,SAVE_BACKUP],before=Object.fromEntries(keys.map(k=>[k,storage.getItem(k)]));
+ try{
+  storage.setItem(SAVE_BACKUP,backupCode);
+  for(const k of SAVE_KEYS){if(Object.hasOwn(next,k))storage.setItem(k,next[k]);else storage.removeItem(k)}
+  for(const k of SAVE_KEYS)if(storage.getItem(k)!==(Object.hasOwn(next,k)?next[k]:null))throw Error('Storage verification failed.');
+ }catch(e){
+  for(const k of keys)try{if(before[k]===null)storage.removeItem(k);else storage.setItem(k,before[k])}catch{}
+  throw Error('Could not save to this device. Existing progress was not intentionally replaced; keep your exported code.')
+ }
+}
+
 function showCash(){$('cash').textContent='$'+cash.toLocaleString('en-US');$('active-car').textContent=carById(garage.selected).name;$('career-rank').textContent=career.cleared===15?'BLACKLIST COMPLETE':'NEXT · #'+LADDER[career.cleared].rank+' '+LADDER[career.cleared].name}
 let x=0,z=0,heading=0,v=0,steer=0,nitro=1,running=false,started=false,lap=1,elapsed=0,best=Number(read('mh-best','0'))||0,progress=0,lastIndex=0,noticeTime=0,boosting=false,lapValid=true,off=false;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -727,7 +768,52 @@ function setPlayerPose(p){x=p.x;z=p.z;heading=p.heading;v=0;steer=0;nitro=1;off=
 function resetCar(full){const n=full?0:nearest(x,z).index,p=samples[n];setPlayerPose({x:p.x,z:p.z,heading:Math.atan2(p.tx,p.tz)});lastIndex=n;if(full){lap=1;elapsed=0;progress=0;lapValid=true;message('DRIVE!',1.5)}else{lapValid=false;message('CAR RESET · LAP INVALID',2)}$('lap').textContent=lap}
 function putBot(b){b.pose=trackPose(samples,roadLength,b.distance,b.lane);b.model.position.set(b.pose.x,.025,b.pose.z);b.model.rotation.y=b.pose.heading}
 function hudMode(){const racing=mode==='race',roaming=mode==='city',chasing=mode==='pursuit'||roaming&&!!pursuit;$('city-hud').hidden=!roaming;$('safehouse').hidden=!roaming;$('map-open').disabled=!roaming;$('track-label').textContent=roaming?'ROCKRIDGE CITY':'INDUSTRIAL LOOP';$('pursuit-hud').hidden=!chasing;$('lap-line').hidden=chasing||roaming;$('trial-best').hidden=mode!=='trial';$('reset').hidden=chasing;$('restart').disabled=roaming&&!!pursuit;$('race-position').hidden=!(racing||roaming&&city?.competition);$('rank-max').textContent=(racing&&race?.boss||roaming&&city?.route?.boss)?' / 2':' / 4';$('boss-hud').hidden=!(racing&&race?.boss);$('boss-hud').textContent=racing&&race?.boss?'#'+race.boss.rank+' '+race.boss.name:'';$('lap-max').textContent=racing?' / 2':'';$('clock-label').hidden=mode==='trial';$('clock-label').textContent=chasing?'PURSUIT TIME':roaming&&!city?.route?'DRIVE TIME':'RACE TIME'}
-function showMenu(){saveCityPosition();garageFromCity=false;$('city-map').classList.add('hidden');$('city-event').classList.add('hidden');setCityVisible(false);city=null;$('city-menu').classList.add('hidden');$('city-results').classList.add('hidden');$('career').classList.add('hidden');document.body.classList.remove('garage-open');$('garage').classList.add('hidden');applyCar();running=false;clear();screen='menu';race=null;pursuit=null;hidePolice();mode='trial';for(const b of bots)b.model.visible=false;resetCar(true);$('notice').textContent='';hudMode();showCash();showStats();$('pursuit-results').classList.add('hidden');$('main-options').hidden=false;$('pause-options').hidden=true;$('subtitle').textContent='Rockridge City · Your career starts here';$('menu').classList.remove('hidden');$('results').classList.add('hidden')}
+function currentSaveData(){
+ // Use the live normalized profile, including defaults not written yet.
+ const d={};
+ for(const k of ['mh-city-records','mh-city-records-v2']){const raw=read(k,null);if(raw!==null){try{const obj=JSON.parse(raw);if(saveObject(obj)&&Object.values(obj).every(v=>saveNumber(v)&&v>0))d[k]=raw}catch{}}}
+ return {...d,'mh-auto':$('auto').checked?'1':'0','mh-difficulty':difficulty,'mh-garage':JSON.stringify({...garage,cash}),'mh-cash':String(cash),'mh-career':JSON.stringify(career),'mh-stats':JSON.stringify(stats),'mh-city-hub':JSON.stringify(hub),'mh-city-records-v3':JSON.stringify(cityRecords),'mh-best':String(best)}
+}
+function saveSummary(p){return money(p.garage.cash)+' · '+Object.keys(p.garage.owned).length+' cars · '+p.career.cleared+'/15 rivals defeated · '+p.stats.wins+' race wins · '+p.stats.escapes+' escapes'}
+let pendingSave=null;
+function saveFeedback(message){$('save-status').textContent=message}
+function resetSavePreview(){pendingSave=null;$('save-preview').hidden=true;$('save-confirm').disabled=true}
+function openSaveMenu(){
+ if(running||screen!=='menu')return;
+ screen='save';$('menu').classList.add('hidden');$('save-menu').classList.remove('hidden');
+ $('save-export').value=encodeSave(currentSaveData());$('save-import').value='';
+ $('save-current').textContent=saveSummary(parseSave($('save-export').value));
+ $('save-restore').hidden=!read(SAVE_BACKUP,null);resetSavePreview();saveFeedback('');$('save-menu').scrollTop=0
+}
+function previewSave(code){
+ resetSavePreview();
+ try{
+  pendingSave=parseSave(code);$('save-preview').textContent='Imported save: '+saveSummary(pendingSave)+'. This will replace your current progress.';$('save-preview').hidden=false;$('save-confirm').disabled=false;saveFeedback('Review the imported progress, then confirm.')
+ }catch(e){saveFeedback(e.message)}
+}
+$('save-open').onclick=openSaveMenu;
+$('save-back').onclick=()=>{if(screen==='save'){resetSavePreview();showMenu()}};
+$('save-copy').onclick=async()=>{
+ const field=$('save-export');field.focus();field.select();field.setSelectionRange(0,field.value.length);
+ try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(field.value);saveFeedback('Save copied. Paste it into Import Save on the other device.');return}}catch{}
+ try{if(document.execCommand('copy')){saveFeedback('Save copied.');return}}catch{}
+ saveFeedback('Code selected. Use the Copy command on your device.')
+};
+$('save-import').oninput=()=>{resetSavePreview();saveFeedback('')};
+$('save-check').onclick=()=>previewSave($('save-import').value);
+$('save-restore').onclick=()=>{const backup=read(SAVE_BACKUP,'');$('save-import').value=backup;previewSave(backup)};
+$('save-confirm').onclick=()=>{
+ if(screen!=='save'||!pendingSave)return;
+ try{
+  const next=parseSave($('save-import').value),backup=encodeSave(currentSaveData());
+  // Revalidate the previewed content before writing.
+  if(encodeSave(next.data)!==encodeSave(pendingSave.data))throw Error('Code changed. Preview it again.');
+  transferSave(localStorage,next.data,backup);resetSavePreview();saveFeedback('Save imported. Reloading your game…');
+  location.reload()
+ }catch(e){saveFeedback(e.message)}
+};
+
+function showMenu(){saveCityPosition();$('save-menu').classList.add('hidden');garageFromCity=false;$('city-map').classList.add('hidden');$('city-event').classList.add('hidden');setCityVisible(false);city=null;$('city-menu').classList.add('hidden');$('city-results').classList.add('hidden');$('career').classList.add('hidden');document.body.classList.remove('garage-open');$('garage').classList.add('hidden');applyCar();running=false;clear();screen='menu';race=null;pursuit=null;hidePolice();mode='trial';for(const b of bots)b.model.visible=false;resetCar(true);$('notice').textContent='';hudMode();showCash();showStats();$('pursuit-results').classList.add('hidden');$('main-options').hidden=false;$('pause-options').hidden=true;$('subtitle').textContent='Rockridge City · Your career starts here';$('menu').classList.remove('hidden');$('results').classList.add('hidden')}
 function startMode(next,bossIndex=null,routeId=null){if(next==='city'&&!bossRouteAllowed(eventRoute(routeId),career,stats))return;if(bossIndex!==null&&(bossIndex!==career.cleared||!careerReady(LADDER[bossIndex],stats)))return;saveCityPosition();garageFromCity=false;document.body.classList.remove('garage-open');$('city-map').classList.add('hidden');$('city-event').classList.add('hidden');$('garage').classList.add('hidden');$('career').classList.add('hidden');$('city-menu').classList.add('hidden');$('city-results').classList.add('hidden');setCityVisible(next==='city');city=null;applyCar();mode=next;screen='playing';race=null;pursuit=null;hidePolice();$('pursuit-results').classList.add('hidden');started=true;elapsed=0;lap=1;progress=0;lapValid=true;noticeTime=0;for(const b of bots)b.model.visible=next==='race';
  if(next==='race'){
   const boss=bossIndex===null?null:LADDER[bossIndex];
@@ -1299,5 +1385,5 @@ addEventListener('resize',resizeGame);
 if(window.visualViewport)window.visualViewport.addEventListener('resize',resizeGame);
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(resizeGame).observe(world);
 resizeGame();
-showMenu();$('start').disabled=false;$('trial').disabled=false;$('pursuit-start').disabled=false;$('garage-open').disabled=false;$('career-open').disabled=false;$('city-open').disabled=false;$('continue-game').disabled=false;$('start').textContent='QUICK RACE · LOOP';requestAnimationFrame(frame);
+showMenu();$('start').disabled=false;$('trial').disabled=false;$('pursuit-start').disabled=false;$('garage-open').disabled=false;$('career-open').disabled=false;$('city-open').disabled=false;$('continue-game').disabled=false;$('save-open').disabled=false;$('start').textContent='QUICK RACE · LOOP';requestAnimationFrame(frame);
 }

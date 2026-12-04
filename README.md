@@ -2,6 +2,11 @@
 
 An original, mobile-first 3D arcade street-racing game inspired by the spirit of 2000s street racers. No EA assets or code.
 
+## V0.12.2 — Portable saves
+- Main Menu → Save Game → Copy Save Code; open the game in the other browser/app/device, paste into Import Save, preview and confirm replacement.
+- Includes cash, cars, upgrades, paint, Blacklist, pursuit stats, race records, settings, and last saved city pose/GPS. No accounts, servers or automatic sync.
+- Versioned and validated save data; current save remains unchanged until confirmation. Previous save is backed up locally and can be previewed/restored from the same menu. Import replaces rather than merges progress; in-progress races/chases are not saved.
+
 ## V0.12.1 — City career races
 - The Blacklist's City Races shortcut opens a competitive-only city race selection screen, with all six routes and a Back to Blacklist button. Any first-place city race counts toward the existing cumulative race-win milestone. Time trials do not count. The legacy main-menu Industrial Loop remains optional.
 
