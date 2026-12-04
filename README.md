@@ -2,6 +2,11 @@
 
 An original, mobile-first 3D arcade street-racing game inspired by the spirit of 2000s street racers. No EA assets or code.
 
+## V0.12 — City pursuits
+- Three police patrols in Free Roam; speeding over approximately 45 mph within 48 game meters for 0.55 seconds starts a pursuit. Police Pursuit menu shortcut starts one immediately in the city.
+- Up to six graph-routed police cruisers, five heat levels, flashing lights, partial roadblocks at heat 4/5 where road space permits, contact, evasion and cooldown. Shared career rewards and bounty. Garage/event entry and reset disabled during pursuit. Escape continues at the current location; busted returns to West Garage.
+- Patrols disappear during races; resume afterward. Chase state is session-only, no persistent vehicle heat or pursuit breakers yet. Closing/quitting a pursuit abandons unbanked bounty; prior safe location retained. Original circuit race and time trial remain.
+ 
 ## V0.11 — City Blacklist
 - All 15 rivals have their own city race routes, with sprints and two-lap circuits. Challenge directly from Blacklist or navigate to the current rival's purple city marker. Existing milestone gates, prizes and vehicle unlocks are preserved. Only the current rival appears on the map.
 - One opponent per boss race; independent difficulty curve, no win farming, and return to free roam at the finish. Police pursuits remain on Industrial Loop for now.
