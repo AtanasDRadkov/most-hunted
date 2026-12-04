@@ -2,6 +2,10 @@
 
 An original, mobile-first 3D arcade street-racing game inspired by the spirit of 2000s street racers. No EA assets or code.
 
+## V0.11 — City Blacklist
+- All 15 rivals have their own city race routes, with sprints and two-lap circuits. Challenge directly from Blacklist or navigate to the current rival's purple city marker. Existing milestone gates, prizes and vehicle unlocks are preserved. Only the current rival appears on the map.
+- One opponent per boss race; independent difficulty curve, no win farming, and return to free roam at the finish. Police pursuits remain on Industrial Loop for now.
+
 ## V0.10.4 — Smooth menus
 - Menus allow native vertical swipes even when starting on event buttons. City routes and map destinations use the overlay's single scroll surface instead of nested scrolling lists. Tall menus remain reachable from top to bottom, and the city events menu opens at the top.
 - Protected multi-touch driving controls and all racing mechanics remain unchanged.

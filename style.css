@@ -194,3 +194,6 @@ html,body,#game{touch-action:pan-y}
  #city-menu .city-route-pair{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
 }
 @media(orientation:landscape){#city-menu .city-menu-card{padding:8px 12px}}
+
+/* Blacklist GPS shortcut. */
+#rival-gps{color:#d2b5fa;border-color:#b48aef}#rival-gps:disabled{opacity:.4}
