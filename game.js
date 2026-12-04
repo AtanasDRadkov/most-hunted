@@ -838,7 +838,7 @@ function renderCareer(){
  const challenge=$('rival-challenge');challenge.disabled=complete||locked||!careerReady(r,stats);challenge.textContent=complete?'DEFEATED':locked?'LOCKED':careerReady(r,stats)?'CHALLENGE RIVAL':'MILESTONES REQUIRED';$('rival-gps').disabled=complete||locked;$('rival-gps').textContent='GPS TO '+r.name.toUpperCase();
 }
 $('career-open').onclick=openCareer;$('career-back').onclick=showMenu;$('rival-challenge').onclick=()=>{if(screen==='career')startMode('city',null,'boss:'+careerView)};$('rival-gps').onclick=()=>{if(screen==='career'&&careerView===career.cleared){selectDestination('boss:'+careerView);startMode('city')}};
-$('career-race').onclick=()=>{if(screen==='career')startMode('race')};$('career-pursuit').onclick=()=>{if(screen==='career')startMode('city',null,'police')};
+$('career-race').onclick=()=>openCityMenu(true);$('career-pursuit').onclick=()=>{if(screen==='career')startMode('city',null,'police')};
 
 function startPursuit(){
  $('pursuit-again').textContent='PURSUIT AGAIN';pursuit={clock:0,heat:1,bounty:0,bust:0,evade:0,cooldown:0,phase:'chase',settled:false,contact:0,block:null,nextBlock:80};
@@ -1199,8 +1199,34 @@ $('map-open').onclick=openFullMap;$('map-close').onclick=()=>{if(screen!=='city-
 $('map-clear').onclick=()=>{selectDestination(null);renderFullMap()};
 fullMap.addEventListener('click',e=>{if(screen!=='city-map'||city.route||!fullTransform)return;const rect=fullMap.getBoundingClientRect(),px=(e.clientX-rect.left)*fullMap.width/rect.width,py=(e.clientY-rect.top)*fullMap.height/rect.height;
  const {s,cx,cy}=fullTransform,p=nearestActivePoint((px-cx)/s,(py-cy)/s);if(Math.hypot(px-(cx+p.x*s),py-(cy+p.z*s))<24){selectDestination(p.id);renderFullMap()}});
-function openCityMenu(){if(running||screen!=='menu')return;screen='city-menu';$('menu').classList.add('hidden');$('city-menu').classList.remove('hidden');document.body.classList.add('garage-open');$('city-route-list').replaceChildren();for(const r of CITY_ROUTES){const b=document.createElement('button');b.className='city-route';const a=document.createElement('strong'),d=document.createElement('small');a.textContent=r.name;d.textContent='STREET RACE · '+(r.id==='parkland'?'2 LAPS':'SPRINT')+' · $'+cityRacePay(r,1,difficulty);b.classList.add('city-race-choice');b.append(a,d);b.onclick=()=>startMode('city',null,'race:'+r.id);const timed=document.createElement('button');timed.className='city-route';const label=document.createElement('strong'),detail=document.createElement('small');label.textContent='TIME TRIAL';detail.textContent=format(r.target)+(cityRecords[r.id]?' · Best '+format(cityRecords[r.id]):'');timed.append(label,detail);timed.onclick=()=>startMode('city',null,r.id);const group=document.createElement('div');group.className='city-route-pair';group.append(b,timed);$('city-route-list').append(group)}$('city-menu').scrollTop=0}
-$('city-open').onclick=openCityMenu;$('city-back').onclick=showMenu;$('city-free').onclick=()=>startMode('city');$('safehouse').onclick=enterActivity;$('city-again').onclick=()=>startMode('city',null,eventToken(city?.route));$('city-return').onclick=continueCityAfterRoute;
+let cityMenuFromCareer=false;
+function openCityMenu(fromCareer=false){
+ fromCareer=fromCareer===true;
+ if(running||screen!==(fromCareer?'career':'menu'))return;
+ cityMenuFromCareer=fromCareer;screen='city-menu';
+ $('menu').classList.add('hidden');$('career').classList.add('hidden');$('city-menu').classList.remove('hidden');
+ document.body.classList.add('garage-open');
+ $('city-back').textContent=fromCareer?'‹ BLACKLIST':'‹ MENU';
+ $('city-menu-title').textContent=fromCareer?'CAREER RACES':'ROCKRIDGE CITY';
+ $('city-menu-help').textContent=fromCareer?'Win any of these city races to advance your Blacklist milestones.':'Six districts, sweeping roads and a perimeter highway. Green markers are garages.';
+ $('city-free').hidden=fromCareer;
+ $('city-menu-kicker').textContent=fromCareer?'CHOOSE A STREET RACE':'CITY EVENTS';
+ $('city-route-list').replaceChildren();
+ for(const r of CITY_ROUTES){
+  const b=document.createElement('button');b.className='city-route city-race-choice';
+  const a=document.createElement('strong'),d=document.createElement('small');
+  a.textContent=r.name;d.textContent='STREET RACE · '+(r.id==='parkland'?'2 LAPS':'SPRINT')+' · $'+cityRacePay(r,1,difficulty);
+  b.append(a,d);b.onclick=()=>startMode('city',null,'race:'+r.id);
+  if(fromCareer){$('city-route-list').append(b);continue}
+  const timed=document.createElement('button');timed.className='city-route';
+  const label=document.createElement('strong'),detail=document.createElement('small');
+  label.textContent='TIME TRIAL';detail.textContent=format(r.target)+(cityRecords[r.id]?' · Best '+format(cityRecords[r.id]):'');
+  timed.append(label,detail);timed.onclick=()=>startMode('city',null,r.id);
+  const group=document.createElement('div');group.className='city-route-pair';group.append(b,timed);$('city-route-list').append(group)
+ }
+ $('city-menu').scrollTop=0
+}
+$('city-open').onclick=()=>openCityMenu(false);$('city-back').onclick=()=>{const back=cityMenuFromCareer;showMenu();if(back)openCareer()};$('city-free').onclick=()=>startMode('city');$('safehouse').onclick=enterActivity;$('city-again').onclick=()=>startMode('city',null,eventToken(city?.route));$('city-return').onclick=continueCityAfterRoute;
 
 function step(dt){const braking=input.brake,gas=(input.gas||input.boost||$('auto').checked)&&!braking,turn=(input.right?1:0)-(input.left?1:0);
 const oldX=x,oldZ=z;let n=mode==='city'?null:nearest(x,z);off=mode==='city'?!cityRoad(x,z):Math.abs(n.offset)>W;boosting=input.boost&&gas&&nitro>.003&&v>8&&!off;

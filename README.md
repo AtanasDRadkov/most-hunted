@@ -2,6 +2,9 @@
 
 An original, mobile-first 3D arcade street-racing game inspired by the spirit of 2000s street racers. No EA assets or code.
 
+## V0.12.1 — City career races
+- The Blacklist's City Races shortcut opens a competitive-only city race selection screen, with all six routes and a Back to Blacklist button. Any first-place city race counts toward the existing cumulative race-win milestone. Time trials do not count. The legacy main-menu Industrial Loop remains optional.
+
 ## V0.12 — City pursuits
 - Three police patrols in Free Roam; speeding over approximately 45 mph within 48 game meters for 0.55 seconds starts a pursuit. Police Pursuit menu shortcut starts one immediately in the city.
 - Up to six graph-routed police cruisers, five heat levels, flashing lights, partial roadblocks at heat 4/5 where road space permits, contact, evasion and cooldown. Shared career rewards and bounty. Garage/event entry and reset disabled during pursuit. Escape continues at the current location; busted returns to West Garage.
