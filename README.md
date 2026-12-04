@@ -2,6 +2,11 @@
 
 An original, mobile-first 3D arcade street-racing game inspired by the spirit of 2000s street racers. No EA assets or code.
 
+## V0.10.3 — Flowing routes
+- All city race starts and finishes are on road segments away from junctions. Closed routes are rotated to a shared start/finish line with continuous direction across laps; first circuit lap also requires a forward crossing.
+- Road-to-road transitions use rounded, drivable quadratic curves for race routes and traffic. Local smooth-union asphalt and shoulder patches soften inside junction corners without reintroducing blurry textures.
+- Event locations move to the new starts; existing saved city position and career progress are unchanged. Changed timed routes use a new record key; old times are retained separately.
+ 
 ## V0.10.2 — All race lines
 - All six city routes in both competitive and time-trial modes now use checkered start/finish lines, route outlines and a finish icon. No intermediate rings or checkpoint alerts. Time trials show three elapsed split times, approximately at quarter-distance intervals.
 - Sequential route validation remains internal; both modes finish by crossing the final line in the correct direction. Menu route names now launch competitive races, with a separate Time Trial button alongside.

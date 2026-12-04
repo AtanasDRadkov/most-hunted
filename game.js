@@ -137,14 +137,34 @@ function cityTrafficPose(path,d,lane){return cityPose(path,d,lane)}
 // Spatially index centerline segments for fast road tests and placement.
 const CITY_CELL=48,CITY_CELLS=new Map();
 for(const e of CITY_EDGES)for(const q of e.segments){
- const s={...q,e},bx=s.a[0]+s.dx,bz=s.a[1]+s.dz,pad=e.w+2;
+ const s={...q,e},bx=s.a[0]+s.dx,bz=s.a[1]+s.dz,pad=e.w+14;
  for(let i=Math.floor((Math.min(s.a[0],bx)-pad)/CITY_CELL);i<=Math.floor((Math.max(s.a[0],bx)+pad)/CITY_CELL);i++)
  for(let j=Math.floor((Math.min(s.a[1],bz)-pad)/CITY_CELL);j<=Math.floor((Math.max(s.a[1],bz)+pad)/CITY_CELL);j++){
   const key=i+','+j;if(!CITY_CELLS.has(key))CITY_CELLS.set(key,[]);CITY_CELLS.get(key).push(s)
  }
 }
 function segmentProjection(x,z,s){const t=Math.max(0,Math.min(1,((x-s.a[0])*s.dx+(z-s.a[1])*s.dz)/(s.len*s.len))),px=s.a[0]+s.dx*t,pz=s.a[1]+s.dz*t;return{x:px,z:pz,d:s.start+t*s.len,dist:Math.hypot(x-px,z-pz),heading:Math.atan2(s.dx,s.dz),e:s.e}}
-function cityRoad(x,z){const local=CITY_CELLS.get(Math.floor(x/CITY_CELL)+','+Math.floor(z/CITY_CELL))||[];return local.some(s=>segmentProjection(x,z,s).dist<=s.e.w)}
+const CITY_JUNCTIONS=Object.values(CITY_NODES).map(([x,z])=>({x,z}));
+function junctionField(x,z,local,junction){
+ const byEdge=new Map();
+ for(const s of local){
+  const t=Math.max(0,Math.min(1,((x-s.a[0])*s.dx+(z-s.a[1])*s.dz)/(s.len*s.len)));
+  const d=Math.hypot(x-s.a[0]-s.dx*t,z-s.a[1]-s.dz*t)-s.e.w;
+  if(d<(byEdge.get(s.e.id)??Infinity))byEdge.set(s.e.id,d)
+ }
+ const values=[...byEdge.values()].sort((a,b)=>a-b);
+ if(!values.length)return 100;
+ const radius=Math.hypot(x-junction.x,z-junction.z),k=10*Math.max(0,Math.min(1,(35-radius)/10));
+ let d=values[0];if(k>0)for(let i=1;i<values.length;i++){const h=Math.max(k-Math.abs(d-values[i]),0)/k;d=Math.min(d,values[i])-h*h*k*.25}
+ return d
+}
+function cityJunctionField(x,z,j){return junctionField(x,z,CITY_CELLS.get(Math.floor(x/CITY_CELL)+','+Math.floor(z/CITY_CELL))||[],j)}
+function cityRoad(x,z){
+ const local=CITY_CELLS.get(Math.floor(x/CITY_CELL)+','+Math.floor(z/CITY_CELL))||[];
+ if(local.some(s=>segmentProjection(x,z,s).dist<=s.e.w))return true;
+ const j=CITY_JUNCTIONS.find(p=>Math.hypot(x-p.x,z-p.z)<35);
+ return !!j&&junctionField(x,z,local,j)<=0
+}
 function streetProjection(x,z){
  let best=null;
  for(const e of CITY_EDGES)for(const s of e.segments){const p=segmentProjection(x,z,{...s,e});if(!best||p.dist<best.dist)best=p}
@@ -174,15 +194,72 @@ function hubGPS(x,z,dest){
  }
  return best
 }
+// Replace hard edge-to-edge transitions with tangent quadratic curves.
+// Preserve the original sampled road away from the junction. Choose the
+// largest bend that stays on the drivable asphalt for both traffic lanes.
+function smoothGraphPath(parts,closed){
+ const n=parts.length,paths=parts.map(p=>cityPath(p)),turns=[];
+ const sample=(path,d)=>{const p=cityPose(path,d,0,false);return[p.x,p.z]};
+ for(let i=0;i<n;i++){
+  if(i===n-1&&!closed){turns.push(null);continue}
+  const a=paths[i],b=paths[(i+1)%n],joint=a.points.at(-1);
+  let chosen=null;
+  for(const radius of [28,24,20,16,12,8,4]){
+   const d=Math.min(radius,a.length*.22,b.length*.22),p=sample(a,a.length-d),q=sample(b,d),curve=[];
+   for(let k=0;k<=24;k++){const t=k/24,u=1-t;curve.push([u*u*p[0]+2*u*t*joint[0]+t*t*q[0],u*u*p[1]+2*u*t*joint[1]+t*t*q[1]])}
+   const test=cityPath(curve);let ok=true;
+   for(let k=0;k<=test.length;k+=.75)for(const lane of [-3.2,0,3.2]){const v=cityPose(test,k,lane,false);if(!cityRoad(v.x,v.z))ok=false}
+   if(ok){chosen={d,curve};break}
+  }
+  if(!chosen)throw Error('No drivable rounded turn');
+  turns.push(chosen)
+ }
+ const out=[];
+ function append(points){for(const p of points)if(!out.length||Math.hypot(p[0]-out.at(-1)[0],p[1]-out.at(-1)[1])>.00001)out.push(p)}
+ for(let i=0;i<n;i++){
+  const prev=i===0?(closed?turns[n-1]:null):turns[i-1],next=turns[i],p=paths[i];
+  append(edgeSlice(p,prev?.d||0,p.length-(next?.d||0)));
+  if(next)append(next.curve)
+ }
+ if(closed&&Math.hypot(out[0][0]-out.at(-1)[0],out[0][1]-out.at(-1)[1])>.00001)out.push(out[0].slice());
+ return cityPath(out)
+}
 function graphPath(nodes,closed=false){
- const points=[];for(let i=1;i<nodes.length;i++){const q=edgeBetween(nodes[i-1],nodes[i]),part=q.rev?[...q.e.points].reverse():q.e.points;points.push(...(points.length?part.slice(1):part))}
- if(closed&&nodes[0]!==nodes.at(-1)){const q=edgeBetween(nodes.at(-1),nodes[0]),part=q.rev?[...q.e.points].reverse():q.e.points;points.push(...part.slice(1))}
- return cityPath(points,closed)
+ closed=closed||nodes[0]===nodes.at(-1);
+ const list=nodes.slice();if(closed&&list[0]!==list.at(-1))list.push(list[0]);
+ const parts=[];for(let i=1;i<list.length;i++){const q=edgeBetween(list[i-1],list[i]);parts.push(q.rev?[...q.e.points].reverse():q.e.points)}
+ return smoothGraphPath(parts,closed)
+}
+// Start and finish on actual road segments, not junctions. Closed paths
+// are rotated onto a straight-ish section with matching start/end tangent.
+function lineStraightness(path,d){
+ const a=cityPose(path,d-12,0,false),b=cityPose(path,d+12,0,false);
+ return Math.abs(Math.atan2(Math.sin(a.heading-b.heading),Math.cos(a.heading-b.heading)))
+}
+function selectLineDistance(path,lo,hi){
+ let best=lo,score=Infinity;
+ for(let d=lo;d<=hi;d+=2){const p=cityPose(path,d,0,false);if(CITY_JUNCTIONS.some(j=>Math.hypot(p.x-j.x,p.z-j.z)<29))continue;
+  const s=lineStraightness(path,d)+Math.abs(d-(lo+hi)/2)*.0005;if(s<score){score=s;best=d}}
+ return best
+}
+function cityEventPath(nodes){
+ const closed=nodes[0]===nodes.at(-1),raw=graphPath(nodes,closed);
+ const a=selectLineDistance(raw,36,Math.min(90,raw.length/5));
+ if(closed){
+  const points=[...edgeSlice(raw,a,raw.length),...edgeSlice(raw,0,a).slice(1)];
+  return cityPath(points)
+ }
+ const b=selectLineDistance(raw,Math.max(raw.length-90,raw.length*.8),raw.length-36);
+ return cityPath(edgeSlice(raw,a,b))
+}
+function routeChecks(path,spacing,laps=1){
+ const perLap=Math.ceil(path.length/laps/spacing),count=perLap*laps,points=[];
+ for(let i=0;i<=count;i++){const p=cityPose(path,path.length*i/count,0,false);points.push([p.x,p.z])}
+ return points
 }
 // Race checkpoints at regular intervals along each actual curved road.
 function makeCityRoute(id,name,nodes,prize){
- const path=graphPath(nodes),count=Math.ceil(path.length/48),points=[];
- for(let i=0;i<=count;i++){const p=cityPose(path,path.length*i/count,0,false);points.push([p.x,p.z])}
+ const path=cityEventPath(nodes),points=routeChecks(path,42);
  return{id,name,nodes,path,points,target:Math.ceil((path.length/20+10)/5)*5,prize}
 }
 const CITY_ROUTES=[
@@ -198,8 +275,7 @@ const CITY_RACE_CONFIG={easy:{speed:24,accel:7,mult:1},medium:{speed:31,accel:9,
 function makeCompetitiveRoute(base){
  const laps=base.id==='parkland'?2:1,points=base.path.points.slice();
  if(laps===2)points.push(...base.path.points.slice(1));
- const path=cityPath(points),count=Math.ceil(path.length/42),checks=[];
- for(let i=0;i<=count;i++){const p=cityPose(path,path.length*i/count,0,false);checks.push([p.x,p.z])}
+ const path=cityPath(points),checks=routeChecks(path,42,laps);
  return{...base,id:base.id,path,points:checks,laps,competitive:true}
 }
 const CITY_COMPETITIVE=CITY_ROUTES.map(makeCompetitiveRoute);
@@ -325,8 +401,27 @@ function citySurfaceBuilder(y){
   for(let i=0;i<24;i++)tri(center,ring[i],ring[(i+1)%24])
  }
  function road(e,r){for(let i=1;i<e.points.length;i++)strip(e.points[i-1],e.points[i],r);for(const p of e.points)disc(p[0],p[1],r)}
- return{pos,idx,quad,strip,disc,road}
+ return{pos,idx,quad,strip,disc,road,vertex,tri}
 }
+function roundedJunctionPatch(surface,j,offset){
+ const r=36,step=1.5,n=Math.ceil(r*2/step),grid=[];
+ for(let z=0;z<=n;z++){const row=[];for(let x=0;x<=n;x++){
+  const px=j.x-r+x*step,pz=j.z-r+z*step;
+  row.push([px,pz,cityJunctionField(px,pz,j)-offset])
+ }grid.push(row)}
+ function clip(a,b,c){
+  const p=[a,b,c],out=[];
+  for(let k=0;k<3;k++){const u=p[k],v=p[(k+1)%3];
+   if(u[2]<=0)out.push(u);
+   if((u[2]<=0)!==(v[2]<=0)){const t=u[2]/(u[2]-v[2]);out.push([u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t,0])}
+  }
+  if(out.length>=3){const ids=out.map(p=>surface.vertex(p[0],p[1]));for(let k=1;k<ids.length-1;k++)surface.tri(ids[0],ids[k],ids[k+1])}
+ }
+ for(let z=0;z<n;z++)for(let x=0;x<n;x++){
+  const a=grid[z][x],b=grid[z][x+1],c=grid[z+1][x+1],d=grid[z+1][x];clip(a,b,c);clip(a,c,d)
+ }
+}
+
 function buildCitySurfaces(edges,pose){
  const shoulder=citySurfaceBuilder(.015),asphalt=citySurfaceBuilder(.045),marks=citySurfaceBuilder(.075);
  for(const e of edges){
@@ -341,6 +436,7 @@ function buildCitySurfaces(edges,pose){
    for(let j=1;j<count;j++){const p=pose(e,d+(end-d)*j/count,0,false);marks.disc(p.x,p.z,.24)}
   }
  }
+ for(const j of CITY_JUNCTIONS){roundedJunctionPatch(shoulder,j,1.5);roundedJunctionPatch(asphalt,j,0)}
  return{shoulder,asphalt,marks}
 }
 // Ground remains continuous; only the water and shoreline need a base plane.
@@ -560,7 +656,7 @@ function persistHub(){save('mh-city-hub',JSON.stringify(hub))}
 function saveCityPosition(){if(mode!=='city'||!city||city.route)return;const p={x,z,heading};if(validHubPose(p)){hub.pose=p;persistHub()}}
 function selectDestination(id){hub.destination=hubPoint(id)?id:null;persistHub();refreshGPS()}
 function refreshGPS(){gps=hubGPS(x,z,hubPoint(hub.destination));gpsTick=0}
-let cityRecords={};try{const r=JSON.parse(read('mh-city-records-v2','{}'));for(const a of CITY_ROUTES)if(Number.isFinite(r[a.id])&&r[a.id]>0)cityRecords[a.id]=r[a.id]}catch{}
+let cityRecords={};try{const r=JSON.parse(read('mh-city-records-v3','{}'));for(const a of CITY_ROUTES)if(Number.isFinite(r[a.id])&&r[a.id]>0)cityRecords[a.id]=r[a.id]}catch{}
 function showCash(){$('cash').textContent='$'+cash.toLocaleString('en-US');$('active-car').textContent=carById(garage.selected).name;$('career-rank').textContent=career.cleared===15?'BLACKLIST COMPLETE':'NEXT · #'+LADDER[career.cleared].rank+' '+LADDER[career.cleared].name}
 let x=0,z=0,heading=0,v=0,steer=0,nitro=1,running=false,started=false,lap=1,elapsed=0,best=Number(read('mh-best','0'))||0,progress=0,lastIndex=0,noticeTime=0,boosting=false,lapValid=true,off=false;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -859,7 +955,7 @@ function finishCityRoute(){
   if(c.place===1){stats.wins++;saveStats()}note=c.place===1?'Race win counts toward Blacklist':'Race reward banked';renderCityStandings()
  }else{
   const old=cityRecords[r.id];reward=cityReward(r,city.clock,old!==undefined&&old<=r.target);
-  if(old===undefined||city.clock<old){cityRecords[r.id]=city.clock;save('mh-city-records-v2',JSON.stringify(cityRecords))}
+  if(old===undefined||city.clock<old){cityRecords[r.id]=city.clock;save('mh-city-records-v3',JSON.stringify(cityRecords))}
   headline=city.clock<=r.target?'TARGET BEATEN':'ROUTE COMPLETE';note=reward?'First target clear · reward banked':city.clock>r.target?'Beat the target to earn the prize':'Target prize already collected'
  }
  cash+=reward;persistGarage();showCash();showStats();running=false;screen='city-results';clear();v=0;boosting=false;for(const f of boostFlames)f.visible=false;checkpointMarker.visible=false;$('notice').textContent='';
@@ -874,9 +970,9 @@ function cityStep(dt){
   const last=city.index===city.route.points.length-1;
   if(last){
    if(crossedCityLine(city.finishLine,prevX,prevZ,x,z)){city.index++;finishCityRoute();return}
-  }else if(cityCheckpoint(city.route,city.index,x,z)){
-   const split=comp?0:citySplitNumber(city.route,city.index);city.index++;
-   if(split)message('SPLIT '+split+' · '+format(city.clock),1.7)
+  }else if((comp&&city.route.laps===2&&city.index===(city.route.points.length-1)/2)?crossedCityLine(city.finishLine,prevX,prevZ,x,z):cityCheckpoint(city.route,city.index,x,z)){
+   const lapLine=comp&&city.route.laps===2&&city.index===(city.route.points.length-1)/2;
+   if(!lapLine||crossedCityLine(city.finishLine,prevX,prevZ,x,z)){const split=comp?0:citySplitNumber(city.route,city.index);city.index++;if(lapLine)message('LAP 2 / 2',1.4);else if(split)message('SPLIT '+split+' · '+format(city.clock),1.7)}
   }
  }
 }
