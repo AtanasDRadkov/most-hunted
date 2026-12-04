@@ -2,6 +2,10 @@
 
 An original, mobile-first 3D arcade street-racing game inspired by the spirit of 2000s street racers. No EA assets or code.
 
+## V0.10.4 — Smooth menus
+- Menus allow native vertical swipes even when starting on event buttons. City routes and map destinations use the overlay's single scroll surface instead of nested scrolling lists. Tall menus remain reachable from top to bottom, and the city events menu opens at the top.
+- Protected multi-touch driving controls and all racing mechanics remain unchanged.
+
 ## V0.10.3 — Flowing routes
 - All city race starts and finishes are on road segments away from junctions. Closed routes are rotated to a shared start/finish line with continuous direction across laps; first circuit lap also requires a forward crossing.
 - Road-to-road transitions use rounded, drivable quadratic curves for race routes and traffic. Local smooth-union asphalt and shoulder patches soften inside junction corners without reintroducing blurry textures.
