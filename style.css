@@ -171,3 +171,6 @@ body.garage-open,body.garage-open #game{touch-action:pan-y}
 /* Expanded destination lists fit the phone screen. */
 #map-destinations,#city-route-list{max-height:46dvh;overflow-y:auto;touch-action:pan-y}
 @media(orientation:portrait){#map-destinations{max-height:29dvh}#city-route-list{max-height:48dvh}}
+
+/* Competitive city events. Keep the existing HUD and controls. */
+.city-route-pair{display:grid;grid-template-columns:1.1fr 1fr;gap:6px;align-items:stretch}.city-route-pair button{margin:3px 0}.city-race-choice{color:#f6b34e;font-size:11px;font-weight:800}#city-event .help{display:block;font-size:11px;margin:5px 0 10px}#city-standings{margin-top:6px}#city-event-info{font-size:12px;color:#c4cdd1}

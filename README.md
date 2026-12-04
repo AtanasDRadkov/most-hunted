@@ -2,6 +2,13 @@
 
 An original, mobile-first 3D arcade street-racing game inspired by the spirit of 2000s street racers. No EA assets or code.
 
+## V0.9–0.10 — Competitive city racing
+- Shared graph-based race route engine, five sprints and a two-lap Parkland circuit. Six existing timed events remain playable.
+- Stop at a city event marker to choose Street Race or Time Trial, or use City Routes as a menu shortcut.
+- Four-car races feature a countdown, corner-aware path-following opponents, rival contact, sequential checkpoints, live position and cash payouts. City race wins count toward Blacklist milestones.
+- Civilian traffic is disabled during competitive events for now; resumes after the result screen. Difficulty follows the existing menu setting. Rival times are shown for finished rivals and others are marked behind.
+- Existing Industrial Loop race, pursuit, time trial and boss races remain available. Open-world pursuits and city boss routes are future work.
+
 ## V0.8.1 — Crisp roads
 - Replaced the city-wide raster road texture with three batched, opaque geometric layers: shoulder, asphalt and solid yellow dashes. Shared layer heights and normals keep intersections visually continuous without texture blur. Road widths, routes, GPS and traffic are unchanged.
 
