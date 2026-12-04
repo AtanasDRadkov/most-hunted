@@ -2,6 +2,10 @@
 
 An original, mobile-first 3D arcade street-racing game inspired by the spirit of 2000s street racers. No EA assets or code.
 
+## V0.10.2 — All race lines
+- All six city routes in both competitive and time-trial modes now use checkered start/finish lines, route outlines and a finish icon. No intermediate rings or checkpoint alerts. Time trials show three elapsed split times, approximately at quarter-distance intervals.
+- Sequential route validation remains internal; both modes finish by crossing the final line in the correct direction. Menu route names now launch competitive races, with a separate Time Trial button alongside.
+
 ## V0.10.1 — Race lines
 - Competitive city races show checkered start/finish lines, race name, position and remaining distance, with no visible intermediate checkpoint rings or alerts. Hidden sequential checkpoints still validate route progress. Finish requires crossing the finish line in the race direction; Parkland shares one start/finish line.
 - Minimap retains the complete race outline and marks the finish. Timed events retain visible checkpoints.
