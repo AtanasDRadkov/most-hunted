@@ -2,6 +2,9 @@
 
 An original, mobile-first 3D arcade street-racing game inspired by the spirit of 2000s street racers. No EA assets or code.
 
+## V0.7.2 — Seamless roads
+- Rebuilt the city asphalt as one coplanar mesh with nine rounded block cutouts. Removed separate intersection patches and overlapping road strips; preserved the existing road mask, traffic paths and GPS.
+
 ## V0.7.1 — Driving fixes
 - Rounded city intersection curbs with matching drivable asphalt and smoothly curved civilian traffic turns.
 - Player-centered, heading-up minimap in every mode; the expanded city map remains north-up.

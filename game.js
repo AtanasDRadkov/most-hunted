@@ -83,11 +83,21 @@ for(let i=0;i<CITY_X.length;i++)for(let j=0;j<CITY_Z.length;j++)for(const sx of 
  CITY_FILLET.push({x:CITY_X[i]+sx*(i===0||i===3?11:7.5),z:CITY_Z[j]+sz*(j===0||j===3?11:7.5),sx,sz,r:CITY_CORNER_RADIUS})
 }
 function insideFillet(x,z,p){const u=(x-p.x)*p.sx,v=(z-p.z)*p.sz;return u>=0&&v>=0&&u<=p.r&&v<=p.r&&Math.hypot(u-p.r,v-p.r)>=p.r}
-function filletOutline(p){
- const out=[[p.x,p.z]];
- for(let i=0;i<=24;i++){const a=Math.PI/2*i/24;out.push([p.x+p.sx*p.r*(1-Math.sin(a)),p.z+p.sz*p.r*(1-Math.cos(a))])}
+// A single continuous asphalt surface: outer perimeter minus nine rounded
+// block interiors. No independent road strips or corner patches to crack.
+const CITY_ROAD_OUTLINE=[[-251,-221],[251,-221],[251,221],[-251,221]];
+function cityBlockOutline(i,j){
+ const l=CITY_X[i]+(i===0?11:7.5),r=CITY_X[i+1]-(i+1===CITY_X.length-1?11:7.5);
+ const b=CITY_Z[j]+(j===0?11:7.5),t=CITY_Z[j+1]-(j+1===CITY_Z.length-1?11:7.5);
+ const rad=CITY_CORNER_RADIUS,out=[];
+ const corners=[[l+rad,b+rad,Math.PI],[r-rad,b+rad,1.5*Math.PI],[r-rad,t-rad,0],[l+rad,t-rad,.5*Math.PI]];
+ for(const [cx,cz,a] of corners)for(let k=0;k<=32;k++){
+  const angle=a+k*Math.PI/64;out.push([cx+rad*Math.cos(angle),cz+rad*Math.sin(angle)])
+ }
  return out
 }
+const CITY_ROAD_HOLES=[];
+for(let i=0;i<CITY_X.length-1;i++)for(let j=0;j<CITY_Z.length-1;j++)CITY_ROAD_HOLES.push(cityBlockOutline(i,j));
 // Rounded centerline with true tangent arcs, sampled into short segments.
 function roundedLoop(points,radius=16){
  const out=[];
@@ -200,15 +210,15 @@ const cityGroup=new T.Group();scene.add(cityGroup);cityGroup.visible=false;
 const cityConcrete=mat(0x858b8d),cityBuilding=[mat(0x77838c),mat(0xaaa49b),mat(0x727e78),mat(0x9c8577)],cityGlass=mat(0x425867);
 const cityObstacles=[];
 function cityBox(w,h,d,m,x,y,z){return box(w,h,d,m,x,y,z,cityGroup)}
-for(let i=0;i<CITY_X.length;i++){const x=CITY_X[i],w=i===0||i===3?22:15;cityBox(w,.05,442,asphalt,x,.015,0);for(let z=-205;z<=205;z+=12){if(CITY_Z.some(q=>Math.abs(z-q)<14))continue;cityBox(.18,.02,5,yellow,x,.053,z)}}
-for(let i=0;i<CITY_Z.length;i++){const z=CITY_Z[i],w=i===0||i===3?22:15;cityBox(502,.05,w,asphalt,0,.017,z);for(let x=-234;x<=234;x+=12){if(CITY_X.some(q=>Math.abs(x-q)<14))continue;cityBox(5,.02,.18,yellow,x,.055,z)}}
-// Smooth curb returns at intersections. Matching cityRoad() geometry makes
-// the rounded corners drivable rather than just decorative.
-for(const p of CITY_FILLET){
- const shape=new T.Shape(),outline=filletOutline(p);
- outline.forEach(([x,z],i)=>i?shape.lineTo(x,-z):shape.moveTo(x,-z));shape.closePath();
- const mesh=new T.Mesh(new T.ShapeGeometry(shape),asphalt);mesh.rotation.x=-Math.PI/2;mesh.position.y=.048;cityGroup.add(mesh)
-}
+// Build one triangulated plane with rounded block holes. All triangles
+// share exactly the same height and geometry; no visible joins at intersections.
+function traceRoad(path,points){points.forEach(([x,z],i)=>i?path.lineTo(x,-z):path.moveTo(x,-z));path.closePath()}
+const roadShape=new T.Shape();traceRoad(roadShape,CITY_ROAD_OUTLINE);
+for(const outline of CITY_ROAD_HOLES){const hole=new T.Path();traceRoad(hole,outline);roadShape.holes.push(hole)}
+const cityRoadMesh=new T.Mesh(new T.ShapeGeometry(roadShape),asphalt);cityRoadMesh.rotation.x=-Math.PI/2;cityRoadMesh.position.y=.05;cityGroup.add(cityRoadMesh);
+// Markings sit safely above the single asphalt plane.
+for(const x of CITY_X)for(let z=-205;z<=205;z+=12){if(CITY_Z.some(q=>Math.abs(z-q)<14))continue;cityBox(.18,.012,5,yellow,x,.07,z)}
+for(const z of CITY_Z)for(let x=-234;x<=234;x+=12){if(CITY_X.some(q=>Math.abs(x-q)<14))continue;cityBox(5,.012,.18,yellow,x,.07,z)}
 for(let i=0;i<3;i++)for(let j=0;j<3;j++){
  const cx=(CITY_X[i]+CITY_X[i+1])/2,cz=(CITY_Z[j]+CITY_Z[j+1])/2;
  // Rounded sidewalk blocks leave the widened asphalt turn clear.
