@@ -2,6 +2,12 @@
 
 An original, mobile-first 3D arcade street-racing game inspired by the spirit of 2000s street racers. No EA assets or code.
 
+## V0.3 — Pursuits
+- Separate arcade pursuit mode with one to six police cars, five heat levels, flashing lights, contact and partial roadblocks at heat 4/5.
+- Build bounty while driving. Stay more than 65 game meters away from police to evade (6 seconds) and finish cooldown (8 seconds). Stop near police for 4 seconds and lose the pursuit.
+- Escape banks bounty and awards cash (one fifth of bounty); getting busted loses session bounty. Saved career stats: wins, escaped/busted pursuits, banked bounty, longest pursuit, highest escaped heat. Stats begin with this release.
+- Race reset is disabled in pursuits. Restart or quit from the pause menu.
+
 ## V0.2 — Street racing
 - Quick Race: two laps, four racers, three AI rivals with corner-aware speeds and lane changes, countdown, position tracker, contact response and results.
 - Easy / Medium / Hard; cash rewards for each completed race, saved locally. No purchases yet.
@@ -21,6 +27,6 @@ The first launch requires internet to load the pinned Three.js module from jsDel
 The service worker caches the app for offline use after successful loading.
 
 ## Roadmap
-V0.3 police pursuits; V0.4 garage; V0.5 rival ladder; V0.6 open world.
+V0.4 garage; V0.5 rival ladder; V0.6 open world.
 
 This is an early racing game, not a recreation of the original game. Car, environment and UI are procedural/original.
