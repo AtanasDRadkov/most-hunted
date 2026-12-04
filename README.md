@@ -2,6 +2,13 @@
 
 An original, mobile-first 3D arcade street-racing game inspired by the spirit of 2000s street racers. No EA assets or code.
 
+## V0.8 — Rockridge 2.0
+- Rebuilt the city as a 23-node, 40-road curved graph, with a perimeter highway and six districts. Procedurally painted single terrain plane avoids road seams.
+- Shared graph drives shortest-path GPS, 12 civilian vehicles, map rendering and six timed events. Route checkpoints follow sampled road centerlines.
+- West End, Hillside, Downtown, Parkland, Industrial South and Waterfront feature distinct scenery and road shapes. Terrain remains flat and graphics low-poly.
+- New city layout starts at West Garage; former route records retained in their old storage key, new routes have separate records. Cars, balance, upgrades and Blacklist progress are preserved.
+- Competitive and police modes remain on Industrial Loop for now.
+
 ## V0.7.2 — Seamless roads
 - Rebuilt the city asphalt as one coplanar mesh with nine rounded block cutouts. Removed separate intersection patches and overlapping road strips; preserved the existing road mask, traffic paths and GPS.
 

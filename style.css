@@ -167,3 +167,7 @@ body.garage-open,body.garage-open #game{touch-action:pan-y}
 
 /* V0.7.1 reverse indicator fits the compact speed panel. */
 .pedal.brake{font-size:11px;letter-spacing:0}
+
+/* Expanded destination lists fit the phone screen. */
+#map-destinations,#city-route-list{max-height:46dvh;overflow-y:auto;touch-action:pan-y}
+@media(orientation:portrait){#map-destinations{max-height:29dvh}#city-route-list{max-height:48dvh}}

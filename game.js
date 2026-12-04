@@ -69,49 +69,141 @@ function carUnlocked(c,career){return !c.unlock||career.cleared>=c.unlock}
 function bossWin(career,index){if(index!==career.cleared||index>=LADDER.length)return false;career.cleared++;return true}
 
 // Connected city: separate from the original race circuit.
-const CITY_X=[-240,-80,80,240],CITY_Z=[-210,-70,70,210],CITY_LIMIT=270;
-const CITY_SAFE=[{x:-240,z:-210,name:'West Garage'},{x:240,z:210,name:'East Garage'}];
-const CITY_ROUTES=[
- {id:'downtown',name:'Downtown Sprint',points:[[-240,-70],[-80,-70],[-80,70],[80,70],[80,-70],[240,-70]],target:65,prize:450},
- {id:'highway',name:'Highway Run',points:[[-240,-210],[240,-210],[240,210],[-240,210]],target:65,prize:650},
- {id:'industrial',name:'Industrial Dash',points:[[240,210],[80,210],[80,70],[-80,70],[-80,210],[-240,210]],target:65,prize:500}
+// Rockridge 2.0: the same graph drives road rendering, navigation, traffic and events.
+const CITY_LIMIT=550,CITY_SIZE=1100,CITY_LAYOUT=2;
+const CITY_NODES={
+ NW:[-370,-350],N:[-40,-405],NE:[330,-350],E:[445,-60],SE:[340,320],S:[0,405],SW:[-350,320],W:[-450,0],
+ H:[-295,-195],H2:[-195,-275],D1:[-70,-185],D2:[115,-165],D3:[-65,-25],D4:[125,-10],D5:[-45,125],D6:[135,130],
+ W1:[-300,-5],W2:[-265,150],P:[-175,300],I1:[40,275],I2:[235,260],F:[320,-65],F2:[305,125]
+};
+const CITY_DISTRICTS=[{name:'Hillside',x:-265,z:-235},{name:'Downtown',x:30,z:-75},{name:'West End',x:-300,z:45},{name:'Parkland',x:-190,z:275},{name:'Industrial South',x:115,z:280},{name:'Waterfront',x:345,z:40}];
+// [from,to,half width,intermediate control points]. Curves share exact endpoints.
+const CITY_LINKS=[
+ ['NW','N',14,[[-230,-402],[-130,-410]]],['N','NE',14,[[105,-418],[245,-395]]],
+ ['NE','E',14,[[405,-275],[448,-155]]],['E','SE',14,[[456,65],[425,220]]],
+ ['SE','S',14,[[240,385],[110,408]]],['S','SW',14,[[-125,404],[-245,377]]],
+ ['SW','W',14,[[-416,250],[-465,120]]],['W','NW',14,[[-458,-145],[-418,-270]]],
+ ['NW','H2',9,[[-300,-322],[-245,-330],[-225,-292]]],
+ ['H2','H',9,[[-150,-230],[-190,-165],[-251,-156]]],
+ ['H','W',10,[[-360,-165],[-400,-65]]],['H','W1',9,[[-335,-115],[-320,-60]]],
+ ['H2','D1',10,[[-115,-280],[-85,-230]]],['N','D1',11,[[-30,-310],[-45,-245]]],
+ ['D1','D2',10,[[20,-180]]],['D1','D3',10,[[-69,-100]]],
+ ['D2','D4',10,[[121,-85]]],['D2','NE',10,[[208,-223],[270,-286]]],
+ ['D3','D4',11,[[30,-19]]],['D3','D5',10,[[-55,50]]],
+ ['D4','D6',10,[[130,62]]],['D5','D6',10,[[45,128]]],
+ ['W','W1',10,[[-372,-5]]],['W1','D3',10,[[-182,-8],[-118,-18]]],
+ ['W1','W2',9,[[-308,78]]],['W2','D5',10,[[-173,142],[-105,132]]],
+ ['W2','SW',10,[[-286,230],[-321,285]]],['W2','P',9,[[-218,220],[-203,265]]],
+ ['P','SW',10,[[-245,315]]],['P','I1',10,[[-106,265],[-40,252]]],
+ ['D5','I1',11,[[-23,202]]],['I1','S',11,[[16,345]]],
+ ['D6','I2',11,[[194,181],[216,219]]],['I1','I2',12,[[140,268]]],
+ ['I2','SE',12,[[290,287]]],['D4','F',11,[[224,-35]]],
+ ['F','E',11,[[385,-66]]],['F','F2',10,[[342,12],[333,75]]],
+ ['F2','SE',10,[[325,205],[325,266]]],['D6','F2',10,[[220,118]]],
+ ['D2','F',9,[[211,-150],[286,-115]]]
 ];
-const CITY_CORNER_RADIUS=18;
-const CITY_FILLET=[];
-for(let i=0;i<CITY_X.length;i++)for(let j=0;j<CITY_Z.length;j++)for(const sx of [-1,1])for(const sz of [-1,1]){
- if(i+(sx>0?1:-1)<0||i+(sx>0?1:-1)>=CITY_X.length||j+(sz>0?1:-1)<0||j+(sz>0?1:-1)>=CITY_Z.length)continue;
- CITY_FILLET.push({x:CITY_X[i]+sx*(i===0||i===3?11:7.5),z:CITY_Z[j]+sz*(j===0||j===3?11:7.5),sx,sz,r:CITY_CORNER_RADIUS})
-}
-function insideFillet(x,z,p){const u=(x-p.x)*p.sx,v=(z-p.z)*p.sz;return u>=0&&v>=0&&u<=p.r&&v<=p.r&&Math.hypot(u-p.r,v-p.r)>=p.r}
-// A single continuous asphalt surface: outer perimeter minus nine rounded
-// block interiors. No independent road strips or corner patches to crack.
-const CITY_ROAD_OUTLINE=[[-251,-221],[251,-221],[251,221],[-251,221]];
-function cityBlockOutline(i,j){
- const l=CITY_X[i]+(i===0?11:7.5),r=CITY_X[i+1]-(i+1===CITY_X.length-1?11:7.5);
- const b=CITY_Z[j]+(j===0?11:7.5),t=CITY_Z[j+1]-(j+1===CITY_Z.length-1?11:7.5);
- const rad=CITY_CORNER_RADIUS,out=[];
- const corners=[[l+rad,b+rad,Math.PI],[r-rad,b+rad,1.5*Math.PI],[r-rad,t-rad,0],[l+rad,t-rad,.5*Math.PI]];
- for(const [cx,cz,a] of corners)for(let k=0;k<=32;k++){
-  const angle=a+k*Math.PI/64;out.push([cx+rad*Math.cos(angle),cz+rad*Math.sin(angle)])
- }
- return out
-}
-const CITY_ROAD_HOLES=[];
-for(let i=0;i<CITY_X.length-1;i++)for(let j=0;j<CITY_Z.length-1;j++)CITY_ROAD_HOLES.push(cityBlockOutline(i,j));
-// Rounded centerline with true tangent arcs, sampled into short segments.
-function roundedLoop(points,radius=16){
+function sampleCurve(controls){
  const out=[];
- for(let i=0;i<points.length;i++){
-  const a=points[(i+points.length-1)%points.length],b=points[i],c=points[(i+1)%points.length];
-  const l1=Math.hypot(b[0]-a[0],b[1]-a[1]),l2=Math.hypot(c[0]-b[0],c[1]-b[1]);
-  if(!l1||!l2){out.push(b);continue}
-  const ux=(b[0]-a[0])/l1,uz=(b[1]-a[1])/l1,vx=(c[0]-b[0])/l2,vz=(c[1]-b[1])/l2;
-  if(Math.abs(ux*vx+uz*vz)>.001){out.push(b);continue}
-  const r=Math.min(radius,l1/3,l2/3),cx=b[0]-ux*r+vx*r,cz=b[1]-uz*r+vz*r;
-  for(let j=0;j<=16;j++){const t=j*Math.PI/32;out.push([cx-r*vx*Math.cos(t)+r*ux*Math.sin(t),cz-r*vz*Math.cos(t)+r*uz*Math.sin(t)])}
+ for(let i=0;i<controls.length-1;i++){
+  const a=controls[Math.max(0,i-1)],b=controls[i],c=controls[i+1],d=controls[Math.min(controls.length-1,i+2)];
+  const n=Math.max(2,Math.ceil(Math.hypot(c[0]-b[0],c[1]-b[1])/4));
+  for(let j=0;j<n;j++){const t=j/n,t2=t*t,t3=t2*t;
+   const f=k=>.5*((2*b[k])+(-a[k]+c[k])*t+(2*a[k]-5*b[k]+4*c[k]-d[k])*t2+(-a[k]+3*b[k]-3*c[k]+d[k])*t3);
+   out.push([f(0),f(1)])
+  }
  }
- return out
+ out.push(controls.at(-1).slice());return out
 }
+function cityPath(points,closed=false){
+ const segments=[],cum=[0];let length=0;
+ for(let i=1;i<points.length+(closed?1:0);i++){
+  const a=points[i-1],b=points[i%points.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
+  if(len>.00001){segments.push({a,dx,dz,len,start:length});length+=len}cum.push(length)
+ }
+ return{points,segments,length,cum}
+}
+const CITY_EDGES=CITY_LINKS.map(([a,b,w,via],id)=>({id,a,b,w,...cityPath(sampleCurve([CITY_NODES[a],...via,CITY_NODES[b]]))}));
+const CITY_ADJ=Object.fromEntries(Object.keys(CITY_NODES).map(k=>[k,[]]));
+for(const e of CITY_EDGES){CITY_ADJ[e.a].push({to:e.b,e,rev:false});CITY_ADJ[e.b].push({to:e.a,e,rev:true})}
+function edgeBetween(a,b){const q=CITY_ADJ[a].find(q=>q.to===b);if(!q)throw Error('Missing road '+a+' '+b);return q}
+function cityPose(path,d,lane=0,wrap=true){
+ d=wrap?mod(d,path.length):Math.max(0,Math.min(path.length,d));
+ let lo=0,hi=path.segments.length-1;
+ while(lo<hi){const mid=(lo+hi)>>1;if(d<path.segments[mid].start+path.segments[mid].len)hi=mid;else lo=mid+1}
+ const s=path.segments[lo],t=Math.max(0,Math.min(1,(d-s.start)/s.len)),fx=s.dx/s.len,fz=s.dz/s.len;
+ return{x:s.a[0]+s.dx*t+fz*lane,z:s.a[1]+s.dz*t-fx*lane,heading:Math.atan2(fx,fz)}
+}
+function cityTrafficPose(path,d,lane){return cityPose(path,d,lane)}
+// Spatially index centerline segments for fast road tests and placement.
+const CITY_CELL=48,CITY_CELLS=new Map();
+for(const e of CITY_EDGES)for(const q of e.segments){
+ const s={...q,e},bx=s.a[0]+s.dx,bz=s.a[1]+s.dz,pad=e.w+2;
+ for(let i=Math.floor((Math.min(s.a[0],bx)-pad)/CITY_CELL);i<=Math.floor((Math.max(s.a[0],bx)+pad)/CITY_CELL);i++)
+ for(let j=Math.floor((Math.min(s.a[1],bz)-pad)/CITY_CELL);j<=Math.floor((Math.max(s.a[1],bz)+pad)/CITY_CELL);j++){
+  const key=i+','+j;if(!CITY_CELLS.has(key))CITY_CELLS.set(key,[]);CITY_CELLS.get(key).push(s)
+ }
+}
+function segmentProjection(x,z,s){const t=Math.max(0,Math.min(1,((x-s.a[0])*s.dx+(z-s.a[1])*s.dz)/(s.len*s.len))),px=s.a[0]+s.dx*t,pz=s.a[1]+s.dz*t;return{x:px,z:pz,d:s.start+t*s.len,dist:Math.hypot(x-px,z-pz),heading:Math.atan2(s.dx,s.dz),e:s.e}}
+function cityRoad(x,z){const local=CITY_CELLS.get(Math.floor(x/CITY_CELL)+','+Math.floor(z/CITY_CELL))||[];return local.some(s=>segmentProjection(x,z,s).dist<=s.e.w)}
+function streetProjection(x,z){
+ let best=null;
+ for(const e of CITY_EDGES)for(const s of e.segments){const p=segmentProjection(x,z,{...s,e});if(!best||p.dist<best.dist)best=p}
+ return best
+}
+function cityDistrict(x,z){return CITY_DISTRICTS.reduce((a,b)=>Math.hypot(x-a.x,z-a.z)<=Math.hypot(x-b.x,z-b.z)?a:b).name}
+function nodeRoute(a,b){
+ const dist=Object.fromEntries(Object.keys(CITY_NODES).map(k=>[k,Infinity])),prev={},todo=new Set(Object.keys(CITY_NODES));dist[a]=0;
+ while(todo.size){let n=null;for(const k of todo)if(n===null||dist[k]<dist[n])n=k;if(!Number.isFinite(dist[n]))break;todo.delete(n);if(n===b)break;
+ for(const q of CITY_ADJ[n])if(dist[n]+q.e.length<dist[q.to]){dist[q.to]=dist[n]+q.e.length;prev[q.to]=[n,q]}}
+ if(!Number.isFinite(dist[b]))return null;const edges=[];for(let k=b;k!==a;){const [n,q]=prev[k];edges.unshift(q);k=n}return{distance:dist[b],edges}
+}
+function edgeSlice(e,a,b){
+ const first=cityPose(e,a,0,false),last=cityPose(e,b,0,false),lo=Math.min(a,b),hi=Math.max(a,b),middle=e.points.filter((p,i)=>e.cum[i]>lo+.001&&e.cum[i]<hi-.001);
+ if(a>b)middle.reverse();return[[first.x,first.z],...middle,[last.x,last.z]]
+}
+function hubGPS(x,z,dest){
+ if(!dest)return{points:[],distance:0};
+ const s=streetProjection(x,z),t=streetProjection(dest.x,dest.z);let best=null;
+ function consider(points,cost){if(!best||cost<best.distance)best={points:points.map(p=>({x:p[0],z:p[1]})),distance:cost}}
+ if(s.e===t.e)consider([[x,z],...edgeSlice(s.e,s.d,t.d),[dest.x,dest.z]],s.dist+Math.abs(t.d-s.d)+t.dist);
+ for(const a of [[s.e.a,0],[s.e.b,s.e.length]])for(const b of [[t.e.a,0],[t.e.b,t.e.length]]){
+  const r=nodeRoute(a[0],b[0]);if(!r)continue;
+  const points=[[x,z],...edgeSlice(s.e,s.d,a[1])];
+  for(const q of r.edges)points.push(...(q.rev?[...q.e.points].reverse():q.e.points));
+  points.push(...edgeSlice(t.e,b[1],t.d),[dest.x,dest.z]);consider(points,s.dist+Math.abs(s.d-a[1])+r.distance+Math.abs(t.d-b[1])+t.dist)
+ }
+ return best
+}
+function graphPath(nodes,closed=false){
+ const points=[];for(let i=1;i<nodes.length;i++){const q=edgeBetween(nodes[i-1],nodes[i]),part=q.rev?[...q.e.points].reverse():q.e.points;points.push(...(points.length?part.slice(1):part))}
+ if(closed&&nodes[0]!==nodes.at(-1)){const q=edgeBetween(nodes.at(-1),nodes[0]),part=q.rev?[...q.e.points].reverse():q.e.points;points.push(...part.slice(1))}
+ return cityPath(points,closed)
+}
+// Race checkpoints at regular intervals along each actual curved road.
+function makeCityRoute(id,name,nodes,prize){
+ const path=graphPath(nodes),count=Math.ceil(path.length/48),points=[];
+ for(let i=0;i<=count;i++){const p=cityPose(path,path.length*i/count,0,false);points.push([p.x,p.z])}
+ return{id,name,nodes,path,points,target:Math.ceil((path.length/20+10)/5)*5,prize}
+}
+const CITY_ROUTES=[
+ makeCityRoute('downtown','Downtown Sprint',['D1','D2','D4','D6','D5','D3','D4','F'],550),
+ makeCityRoute('highway','Highway Run',['N','NE','E','SE','S'],1000),
+ makeCityRoute('industrial','Industrial Dash',['I2','I1','P','W2','D5','I1','S'],650),
+ makeCityRoute('hills','Hillside Run',['H2','H','W','NW','H2','D1'],700),
+ makeCityRoute('waterfront','Waterfront Sprint',['F2','F','E','SE','I2'],750),
+ makeCityRoute('parkland','Parkland Circuit',['P','SW','W','W1','W2','P'],700)
+];
+function cityCheckpoint(route,index,x,z){const p=route.points[index];return !!p&&Math.hypot(x-p[0],z-p[1])<=15}
+function cityReward(route,seconds,already){return already||seconds>route.target?0:route.prize}
+function cityRouteStart(route){return cityPose(route.path,0,0,false)}
+const CITY_SAFE=[{x:CITY_NODES.W1[0],z:CITY_NODES.W1[1],name:'West Garage'},{x:CITY_NODES.I1[0],z:CITY_NODES.I1[1],name:'East Garage'}];
+const HUB_DEFAULT={...CITY_SAFE[0],heading:Math.PI/2};
+const HUB_POINTS=[...CITY_SAFE.map((p,i)=>({...p,id:i?'east':'west',kind:'garage'})),...CITY_ROUTES.map(r=>({id:r.id,kind:'event',name:r.name,x:r.points[0][0],z:r.points[0][1]}))];
+const hubPoint=id=>HUB_POINTS.find(p=>p.id===id);
+function validHubPose(p){return !!p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&Number.isFinite(p.heading)&&cityRoad(p.x,p.z)}
+function normalizeHub(raw){return{layout:CITY_LAYOUT,pose:raw?.layout===CITY_LAYOUT&&validHubPose(raw.pose)?{x:raw.pose.x,z:raw.pose.z,heading:raw.pose.heading}:{...HUB_DEFAULT},destination:hubPoint(raw?.destination)?raw.destination:null}}
+function nearestHubPoint(x,z){return HUB_POINTS.reduce((best,p)=>!best||Math.hypot(x-p.x,z-p.z)<Math.hypot(x-best.x,z-best.z)?p:best,null)}
+
 function nextDriveSpeed(v,dt,braking,gas,max,accel,grip,off,limit){
  if(braking){v=v>0?Math.max(0,v-dt*24*grip):Math.max(-11,v-dt*5.5)}
  else if(gas){v=v<0?Math.min(0,v+dt*18*grip):v+accel*dt}
@@ -123,58 +215,6 @@ function nextDriveSpeed(v,dt,braking,gas,max,accel,grip,off,limit){
 function steeringDirection(v){return v<0?-1:1}
 function headingUpAngle(heading){return heading+Math.PI}
 
-function cityRoad(x,z){
- const vertical=CITY_X.some((a,i)=>Math.abs(x-a)<=(i===0||i===3?11:7.5))&&z>=-221&&z<=221;
- const horizontal=CITY_Z.some((a,i)=>Math.abs(z-a)<=(i===0||i===3?11:7.5))&&x>=-251&&x<=251;
- return vertical||horizontal||CITY_FILLET.some(p=>insideFillet(x,z,p))
-}
-function cityDistrict(x,z){return z>100?'Industrial South':z<-100?'North Highway':x<-100?'West End':x>100?'East Market':'Downtown'}
-function cityPath(points){points=roundedLoop(points);const segments=[];let length=0;for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len){segments.push({a,dx,dz,len,start:length});length+=len}}return{segments,length}}
-function cityTrafficPose(path,d,lane){d=mod(d,path.length);const s=path.segments.find(a=>d<a.start+a.len)||path.segments.at(-1),t=(d-s.start)/s.len,fx=s.dx/s.len,fz=s.dz/s.len;return{x:s.a[0]+s.dx*t+fz*lane,z:s.a[1]+s.dz*t-fx*lane,heading:Math.atan2(fx,fz)}}
-function cityCheckpoint(route,index,x,z){const p=route.points[index];return !!p&&Math.hypot(x-p[0],z-p[1])<=12}
-function cityReward(route,seconds,already){return already||seconds>route.target?0:route.prize}
-function cityRouteStart(route){const a=route.points[0],b=route.points[1];return{x:a[0],z:a[1],heading:Math.atan2(b[0]-a[0],b[1]-a[1])}}
-
-// Persistent city hub and street-based GPS.
-const HUB_DEFAULT={x:-240,z:-210,heading:Math.PI/2};
-const HUB_POINTS=[
- {id:'west',kind:'garage',name:'West Garage',x:-240,z:-210},
- {id:'east',kind:'garage',name:'East Garage',x:240,z:210},
- {id:'downtown',kind:'event',name:'Downtown Sprint',x:-240,z:-70},
- {id:'highway',kind:'event',name:'Highway Run',x:-205,z:-210},
- {id:'industrial',kind:'event',name:'Industrial Dash',x:205,z:210}
-];
-const hubPoint=id=>HUB_POINTS.find(p=>p.id===id);
-function validHubPose(p){return !!p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&Number.isFinite(p.heading)&&cityRoad(p.x,p.z)}
-function normalizeHub(raw){return{pose:validHubPose(raw?.pose)?{x:raw.pose.x,z:raw.pose.z,heading:raw.pose.heading}:{...HUB_DEFAULT},destination:hubPoint(raw?.destination)?raw.destination:null}}
-function nearestHubPoint(x,z){return HUB_POINTS.reduce((best,p)=>!best||Math.hypot(x-p.x,z-p.z)<Math.hypot(x-best.x,z-best.z)?p:best,null)}
-function streetProjection(x,z){
- const candidates=[];
- for(const a of CITY_X){const q=Math.max(CITY_Z[0],Math.min(CITY_Z.at(-1),z));candidates.push({x:a,z:q,axis:'v',dist:Math.hypot(x-a,z-q)})}
- for(const a of CITY_Z){const q=Math.max(CITY_X[0],Math.min(CITY_X.at(-1),x));candidates.push({x:q,z:a,axis:'h',dist:Math.hypot(x-q,z-a)})}
- return candidates.sort((a,b)=>a.dist-b.dist)[0]
-}
-function streetEnds(p){
- const list=p.axis==='v'?CITY_Z:CITY_X,value=p.axis==='v'?p.z:p.x;
- const lo=[...list].reverse().find(v=>v<=value)??list[0],hi=list.find(v=>v>=value)??list.at(-1);
- return [...new Set([lo,hi])].map(v=>p.axis==='v'?{x:p.x,z:v}:{x:v,z:p.z})
-}
-function hubGPS(x,z,dest){
- if(!dest)return{points:[],distance:0};
- const s=streetProjection(x,z),t=streetProjection(dest.x,dest.z),end={x:dest.x,z:dest.z};
- let best=null;
- function consider(points){
-  const compact=points.filter((p,i)=>i===0||Math.hypot(p.x-points[i-1].x,p.z-points[i-1].z)>.001);
-  let distance=0;for(let i=1;i<compact.length;i++)distance+=Math.hypot(compact[i].x-compact[i-1].x,compact[i].z-compact[i-1].z);
-  if(!best||distance<best.distance-.001)best={points:compact,distance}
- }
- if((s.x===t.x&&CITY_X.includes(s.x))||(s.z===t.z&&CITY_Z.includes(s.z)))consider([{x,z},s,t,end]);
- for(const a of streetEnds(s))for(const b of streetEnds(t)){
-  consider([{x,z},s,a,{x:b.x,z:a.z},b,t,end]);
-  consider([{x,z},s,a,{x:a.x,z:b.z},b,t,end]);
- }
- return best
-}
 
 function init(T){
 const scene=new T.Scene();scene.background=new T.Color(0xb6c6cb);scene.fog=new T.Fog(0xb6c6cb,130,420);
@@ -210,32 +250,53 @@ const cityGroup=new T.Group();scene.add(cityGroup);cityGroup.visible=false;
 const cityConcrete=mat(0x858b8d),cityBuilding=[mat(0x77838c),mat(0xaaa49b),mat(0x727e78),mat(0x9c8577)],cityGlass=mat(0x425867);
 const cityObstacles=[];
 function cityBox(w,h,d,m,x,y,z){return box(w,h,d,m,x,y,z,cityGroup)}
-// Build one triangulated plane with rounded block holes. All triangles
-// share exactly the same height and geometry; no visible joins at intersections.
-function traceRoad(path,points){points.forEach(([x,z],i)=>i?path.lineTo(x,-z):path.moveTo(x,-z));path.closePath()}
-const roadShape=new T.Shape();traceRoad(roadShape,CITY_ROAD_OUTLINE);
-for(const outline of CITY_ROAD_HOLES){const hole=new T.Path();traceRoad(hole,outline);roadShape.holes.push(hole)}
-const cityRoadMesh=new T.Mesh(new T.ShapeGeometry(roadShape),asphalt);cityRoadMesh.rotation.x=-Math.PI/2;cityRoadMesh.position.y=.05;cityGroup.add(cityRoadMesh);
-// Markings sit safely above the single asphalt plane.
-for(const x of CITY_X)for(let z=-205;z<=205;z+=12){if(CITY_Z.some(q=>Math.abs(z-q)<14))continue;cityBox(.18,.012,5,yellow,x,.07,z)}
-for(const z of CITY_Z)for(let x=-234;x<=234;x+=12){if(CITY_X.some(q=>Math.abs(x-q)<14))continue;cityBox(5,.012,.18,yellow,x,.07,z)}
-for(let i=0;i<3;i++)for(let j=0;j<3;j++){
- const cx=(CITY_X[i]+CITY_X[i+1])/2,cz=(CITY_Z[j]+CITY_Z[j+1])/2;
- // Rounded sidewalk blocks leave the widened asphalt turn clear.
- const sidewalk=new T.Shape(),hw=65,hd=55,r=18;
- sidewalk.moveTo(-hw+r,-hd);sidewalk.lineTo(hw-r,-hd);sidewalk.quadraticCurveTo(hw,-hd,hw,-hd+r);
- sidewalk.lineTo(hw,hd-r);sidewalk.quadraticCurveTo(hw,hd,hw-r,hd);
- sidewalk.lineTo(-hw+r,hd);sidewalk.quadraticCurveTo(-hw,hd,-hw,hd-r);
- sidewalk.lineTo(-hw,-hd+r);sidewalk.quadraticCurveTo(-hw,-hd,-hw+r,-hd);
- const slab=new T.Mesh(new T.ShapeGeometry(sidewalk),cityConcrete);slab.rotation.x=-Math.PI/2;slab.position.set(cx,.085,cz);cityGroup.add(slab);
- for(const dx of [-34,34])for(const dz of [-29,29]){
-  const bx=cx+dx,bz=cz+dz,w=31+(i+j)%3*4,d=27+(i*2+j)%3*3,h=(j===0?24:j===1?16:9)+((i+j+dx+dz+120)%5+5)%5*3;
-  cityBox(w,h,d,cityBuilding[(i+j+(dx>0?1:0))%4],bx,h/2,bz);
-  cityBox(w+.8,.35,d+.8,roofMat,bx,h+.175,bz);
-  for(let k=0;k<3;k++)cityBox(w*.7,.9,.08,cityGlass,bx,2+k*Math.min(5,h/4),bz+d/2+.05);
-  cityObstacles.push({x:bx,z:bz,w:w/2+1.2,d:d/2+1.2});
- }
+// A single textured terrain plane prevents overlapping road surfaces or
+// triangular seams. The texture is drawn from the same sampled graph as physics.
+const roadCanvas=document.createElement('canvas');roadCanvas.width=roadCanvas.height=3072;
+const rc=roadCanvas.getContext('2d'),rs=roadCanvas.width/CITY_SIZE;
+rc.fillStyle='#777b61';rc.fillRect(0,0,roadCanvas.width,roadCanvas.height);
+rc.setTransform(rs,0,0,rs,roadCanvas.width/2,roadCanvas.height/2);
+rc.fillStyle='#456b7e';rc.fillRect(485,-CITY_LIMIT,CITY_LIMIT-485,CITY_SIZE);
+rc.fillStyle='#9b9986';rc.fillRect(478,-CITY_LIMIT,7,CITY_SIZE);
+rc.lineCap='round';rc.lineJoin='round';
+function paintRoad(e,width,color){rc.beginPath();e.points.forEach(([x,z],i)=>i?rc.lineTo(x,z):rc.moveTo(x,z));rc.lineWidth=width;rc.strokeStyle=color;rc.stroke()}
+for(const e of CITY_EDGES)paintRoad(e,e.w*2+3,'#9a9487');
+for(const e of CITY_EDGES)paintRoad(e,e.w*2,'#3b4147');
+// Dashed lane markings stop before intersections; no additional road meshes.
+rc.lineCap='butt';
+for(const e of CITY_EDGES){rc.strokeStyle='#ddbb70';rc.lineWidth=.48;
+ for(let d=18;d<e.length-22;d+=13){const a=cityPose(e,d,0,false),b=cityPose(e,Math.min(d+5,e.length-18),0,false);rc.beginPath();rc.moveTo(a.x,a.z);rc.lineTo(b.x,b.z);rc.stroke()}
 }
+const roadTex=new T.CanvasTexture(roadCanvas);roadTex.colorSpace=T.SRGBColorSpace;roadTex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+const terrain=new T.Mesh(new T.PlaneGeometry(CITY_SIZE,CITY_SIZE),new T.MeshStandardMaterial({map:roadTex,roughness:1}));terrain.rotation.x=-Math.PI/2;terrain.position.y=.04;cityGroup.add(terrain);
+// Buildings and roadside vegetation are generated only where they clear roads.
+let citySeed=8237;function crnd(){citySeed=(Math.imul(citySeed,1664525)+1013904223)>>>0;return citySeed/4294967296}
+function clearBuilding(x,z,w,d){
+ const radius=Math.hypot(w,d)/2;
+ if(Math.abs(x)+radius>475||Math.abs(z)+radius>510)return false;
+ if(streetProjection(x,z).dist<radius+19)return false;
+ return !cityObstacles.some(b=>Math.abs(x-b.x)<w/2+b.w+4&&Math.abs(z-b.z)<d/2+b.d+4)
+}
+for(let i=0;i<360;i++){
+ const x=(crnd()-.5)*900,z=(crnd()-.5)*880,area=cityDistrict(x,z),green=area==='Hillside'||area==='Parkland';
+ if(green)continue;
+ const industrial=area==='Industrial South',downtown=area==='Downtown';
+ const w=industrial?30+crnd()*28:12+crnd()*17,d=industrial?24+crnd()*25:12+crnd()*18,h=downtown?18+crnd()*32:industrial?7+crnd()*8:7+crnd()*13;
+ if(!clearBuilding(x,z,w,d)||streetProjection(x,z).dist>95)continue;
+ cityBox(w,h,d,cityBuilding[i%4],x,h/2+.05,z);cityBox(w+.6,.35,d+.6,roofMat,x,h+.225,z);
+ for(let k=0;k<(downtown?4:2);k++)cityBox(w*.72,1,.1,cityGlass,x,2+k*Math.min(5,h/4),z+d/2+.06);
+ cityBox(Math.min(w*.35,5),3,.1,doorMat,x,1.55,z-d/2-.07);
+ cityObstacles.push({x,z,w:w/2+1.4,d:d/2+1.4})
+}
+for(let i=0;i<220;i++){
+ const x=(crnd()-.5)*920,z=(crnd()-.5)*900,area=cityDistrict(x,z);
+ if(area!=='Parkland'&&area!=='Hillside'&&crnd()>.22)continue;
+ if(!clearBuilding(x,z,4,4))continue;
+ cityBox(.55,3,.55,trunk,x,1.55,z);const t=new T.Mesh(treeGeo,leaves[i%3]);t.position.set(x,4.2,z);t.scale.set(1,1.2+crnd()*.7,1);cityGroup.add(t);
+ cityObstacles.push({x,z,w:1.2,d:1.2})
+}
+// Waterfront barrier: keep vehicles on land.
+cityObstacles.push({x:518,z:0,w:33,d:550});
 const safeMat=new T.MeshBasicMaterial({color:0x61d9ac}),gateMat=new T.MeshBasicMaterial({color:0xf6b34e});
 for(const s of CITY_SAFE){const marker=new T.Mesh(new T.RingGeometry(4.2,4.8,24),safeMat);marker.rotation.x=-Math.PI/2;marker.position.set(s.x,.09,s.z);cityGroup.add(marker)}
 // Batch static city boxes by material for mobile frame rate.
@@ -265,16 +326,18 @@ const bots=RIVALS.map((r,i)=>{const model=car.clone(true),body=mat(r.color,.28),
  scene.add(model);model.visible=false;return {...r,id:i+1,model,bodyMat:body,distance:0,lane:0,targetLane:0,speed:0,finish:null,pose:null,cooldown:0};});
 // Traffic follows connected rectangular street loops in both directions.
 const trafficPaths=[
- cityPath([[-240,-210],[240,-210],[240,210],[-240,210]]),
- cityPath([[-80,-70],[80,-70],[80,70],[-80,70]]),
- cityPath([[-240,-70],[-80,-70],[-80,210],[-240,210]]),
- cityPath([[80,-210],[240,-210],[240,70],[80,70]])
+ graphPath(['NW','N','NE','E','SE','S','SW','W','NW'],true),
+ graphPath(['D1','D2','D4','D6','D5','D3','D1'],true),
+ graphPath(['W','W1','W2','SW','W'],true),
+ graphPath(['D4','F','F2','D6','D4'],true),
+ graphPath(['I1','I2','SE','S','I1'],true),
+ graphPath(['NW','H2','H','W','NW'],true)
 ];
-const traffic=Array.from({length:8},(_,i)=>{
+const traffic=Array.from({length:12},(_,i)=>{
  const model=bots[i%3].model.clone(true),body=mat([0x8f9eae,0xddd7c6,0x49766e,0x965b4e][i%4],.45);
  model.traverse(o=>{if(o.isMesh&&o.material===bots[i%3].bodyMat)o.material=body});
  model.scale.set(.91,.95,.92);scene.add(model);model.visible=false;
- return{model,path:trafficPaths[i%4],distance:0,speed:11+i%4*2,dir:i<4?1:-1,pose:null}
+ return{model,path:trafficPaths[i%6],distance:0,speed:12+i%4*2,dir:i<6?1:-1,pose:null}
 });
 // Original police cruiser models, pooled for mobile performance.
 const policePaint=mat(0x1d2735,.35),policeWhite=mat(0xe7e8e5,.4);
@@ -388,7 +451,7 @@ function persistHub(){save('mh-city-hub',JSON.stringify(hub))}
 function saveCityPosition(){if(mode!=='city'||!city||city.route)return;const p={x,z,heading};if(validHubPose(p)){hub.pose=p;persistHub()}}
 function selectDestination(id){hub.destination=hubPoint(id)?id:null;persistHub();refreshGPS()}
 function refreshGPS(){gps=hubGPS(x,z,hubPoint(hub.destination));gpsTick=0}
-let cityRecords={};try{const r=JSON.parse(read('mh-city-records','{}'));for(const a of CITY_ROUTES)if(Number.isFinite(r[a.id])&&r[a.id]>0)cityRecords[a.id]=r[a.id]}catch{}
+let cityRecords={};try{const r=JSON.parse(read('mh-city-records-v2','{}'));for(const a of CITY_ROUTES)if(Number.isFinite(r[a.id])&&r[a.id]>0)cityRecords[a.id]=r[a.id]}catch{}
 function showCash(){$('cash').textContent='$'+cash.toLocaleString('en-US');$('active-car').textContent=carById(garage.selected).name;$('career-rank').textContent=career.cleared===15?'BLACKLIST COMPLETE':'NEXT · #'+LADDER[career.cleared].rank+' '+LADDER[career.cleared].name}
 let x=0,z=0,heading=0,v=0,steer=0,nitro=1,running=false,started=false,lap=1,elapsed=0,best=Number(read('mh-best','0'))||0,progress=0,lastIndex=0,noticeTime=0,boosting=false,lapValid=true,off=false;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -582,14 +645,13 @@ function startCity(routeId){
  const route=CITY_ROUTES.find(r=>r.id===routeId)||null;
  city={route,index:1,clock:0,contact:0,settled:false};
  setPlayerPose(route?cityRouteStart(route):hub.pose);hubSaveTick=0;refreshGPS();
- traffic.forEach((c,i)=>{c.distance=c.path.length*(.12+(i%4)*.19+(i>=4?.32:0));putTraffic(c)});
+ traffic.forEach((c,i)=>{c.distance=c.path.length*(.08+(i%6)*.12+(i>=6?.21:0));putTraffic(c)});
  for(const m of hubMarkers)m.visible=!route;updateCheckpoint();updateCityHUD();message(route?route.name.toUpperCase():'FREE ROAM · ROCKRIDGE CITY',2);
 }
 function updateCheckpoint(){const p=city?.route?.points[city.index];checkpointMarker.visible=!!p;if(p)checkpointMarker.position.set(p[0],0,p[1])}
 function resetCity(){
  if(city.route){startMode('city',null,city.route.id);return}
- const candidates=[];for(const a of CITY_X)candidates.push({x:a,z:clamp(z,-210,210),heading:Math.PI});for(const a of CITY_Z)candidates.push({x:clamp(x,-240,240),z:a,heading:Math.PI/2});
- candidates.sort((a,b)=>Math.hypot(x-a.x,z-a.z)-Math.hypot(x-b.x,z-b.z));setPlayerPose(candidates[0]);message('CAR RESET',1)
+ const p=streetProjection(x,z);setPlayerPose({x:p.x,z:p.z,heading:p.heading});message('CAR RESET',1)
 }
 function nearbyActivity(){if(!city||city.route||Math.abs(v)>=2)return null;const p=nearestHubPoint(x,z);return Math.hypot(x-p.x,z-p.z)<13?p:null}
 function updateCityHUD(){
@@ -610,7 +672,7 @@ function enterActivity(){
  saveCityPosition();if(hub.destination===p.id)selectDestination(null);
  city.route=route;city.index=1;city.clock=0;city.settled=false;city.contact=0;elapsed=0;
  // Align with the first street from the same physical event marker.
- const next=route.points[1];setPlayerPose({x:p.x,z:p.z,heading:Math.atan2(next[0]-p.x,next[1]-p.z)});
+ setPlayerPose(cityRouteStart(route));
  for(const m of hubMarkers)m.visible=false;updateCheckpoint();updateCityHUD();message(route.name.toUpperCase(),2)
 }
 function continueCityAfterRoute(){
@@ -625,7 +687,7 @@ function cityCollision(dt,oldX,oldZ){
 }
 function finishCityRoute(){
  if(city.settled)return;city.settled=true;const r=city.route,old=cityRecords[r.id],reward=cityReward(r,city.clock,old!==undefined&&old<=r.target);
- if(old===undefined||city.clock<old){cityRecords[r.id]=city.clock;save('mh-city-records',JSON.stringify(cityRecords))}
+ if(old===undefined||city.clock<old){cityRecords[r.id]=city.clock;save('mh-city-records-v2',JSON.stringify(cityRecords))}
  cash+=reward;persistGarage();showCash();running=false;screen='city-results';clear();v=0;boosting=false;for(const f of boostFlames)f.visible=false;checkpointMarker.visible=false;$('notice').textContent='';
  $('city-finish').textContent=city.clock<=r.target?'TARGET BEATEN':'ROUTE COMPLETE';$('city-finish-time').textContent=format(city.clock)+' / '+format(r.target);$('city-reward').textContent=reward?'+$'+reward:'$0';$('city-result-note').textContent=reward?'First target clear · reward banked':city.clock>r.target?'Beat the target to earn the prize':'Target prize already collected';$('city-results').classList.remove('hidden')
 }
@@ -636,15 +698,14 @@ function cityStep(dt){
  if(city.route&&cityCheckpoint(city.route,city.index,x,z)){city.index++;if(city.index>=city.route.points.length){finishCityRoute();return}updateCheckpoint();message('CHECKPOINT',.8)}
 }
 function drawHubMap(c,canvas,large=false){
- const s=large?Math.min((canvas.width-76)/480,(canvas.height-72)/420):.33,cx=canvas.width/2,cy=canvas.height/2;
+ const s=large?Math.min((canvas.width-64)/1000,(canvas.height-56)/930):.24,cx=canvas.width/2,cy=canvas.height/2;
  c.clearRect(0,0,canvas.width,canvas.height);c.lineCap='round';c.lineJoin='round';c.save();if(!large){c.translate(cx,cy);c.rotate(headingUpAngle(heading));c.translate(-cx-x*s,-cy-z*s)}
- if(large){c.fillStyle='#182129';c.fillRect(0,0,canvas.width,canvas.height);c.fillStyle='#303b43';
- for(let i=0;i<CITY_X.length-1;i++)for(let j=0;j<CITY_Z.length-1;j++)c.fillRect(cx+CITY_X[i]*s+8,cy+CITY_Z[j]*s+8,(CITY_X[i+1]-CITY_X[i])*s-16,(CITY_Z[j+1]-CITY_Z[j])*s-16)}
+ if(large){c.fillStyle='#182129';c.fillRect(0,0,canvas.width,canvas.height);c.fillStyle='#254859';c.fillRect(cx+485*s,0,canvas.width,canvas.height)}
  const line=points=>{if(!points.length)return;c.beginPath();points.forEach((p,i)=>i?c.lineTo(cx+p.x*s,cy+p.z*s):c.moveTo(cx+p.x*s,cy+p.z*s));c.stroke()};
  c.strokeStyle='#aab7c1';c.lineWidth=large?6:2;
- for(const a of CITY_X)line([{x:a,z:-210},{x:a,z:210}]);
- for(const a of CITY_Z)line([{x:-240,z:a},{x:240,z:a}]);
- if(city.route){c.strokeStyle='#f6b34e';c.lineWidth=large?5:2.8;const p=city.route.points[city.index];if(p){line(hubGPS(x,z,{x:p[0],z:p[1]}).points);line(city.route.points.slice(city.index).map(p=>({x:p[0],z:p[1]})))}}
+ for(const e of CITY_EDGES){c.lineWidth=large?(e.w>12?5:2.8):(e.w>12?2.7:1.5);line(e.points.map(p=>({x:p[0],z:p[1]})))}
+ if(large){c.font='bold 11px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#a9b6bf';for(const d of CITY_DISTRICTS)c.fillText(d.name.toUpperCase(),cx+d.x*s,cy+d.z*s-15)}
+ if(city.route){c.strokeStyle='#f6b34e';c.lineWidth=large?4:2.8;const r=city.route,at=(city.index-1)*r.path.length/(r.points.length-1);line(r.path.points.filter((p,i)=>r.path.cum[i]>=at).map(p=>({x:p[0],z:p[1]})))}
  else if(hub.destination){c.strokeStyle='#72caff';c.lineWidth=large?5:2.8;line(gps.points)}
  for(const p of HUB_POINTS){c.fillStyle=p.kind==='garage'?'#61d9ac':'#f6b34e';const px=cx+p.x*s,py=cy+p.z*s;
   if(large){c.beginPath();c.arc(px,py,10,0,Math.PI*2);c.fill();c.fillStyle='#162027';c.font='bold 12px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText(p.kind==='garage'?'G':'R',px,py);if(p.id===hub.destination){c.strokeStyle='#75d4ff';c.lineWidth=3;c.beginPath();c.arc(px,py,14,0,Math.PI*2);c.stroke()}}
