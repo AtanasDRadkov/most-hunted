@@ -74,3 +74,40 @@ html,body,#game,#world,#hud,#world canvas{touch-action:none;overscroll-behavior:
 .profile{font-size:10px;color:#c4cdd1;margin:3px 0;font-variant-numeric:tabular-nums}
 #pursuit-earned{font-weight:900;color:#f6b34e;font-size:32px}.escaped{color:#83d8ad}.busted{color:#ff6b65}
 @media(orientation:landscape) and (max-height:380px){.race-menu .brand h1{font-size:44px;margin:7px 0}.race-menu .brand p{font-size:12px;margin:4px 0}.race-menu .profile{font-size:9px}.menu-actions .secondary{margin-top:5px;padding:8px}.menu-actions .help{display:none}.menu-actions .setting{margin-top:6px}}
+
+/* V0.4 garage. The driving view remains unchanged. */
+.menu-pair{display:flex;gap:7px}.menu-pair button{flex:1;min-width:0}.garage-button{border-color:#b7a16a;color:#f6b34e}
+body.garage-open,body.garage-open #game{touch-action:pan-y}
+#garage{background:#111820f7;overflow:auto;touch-action:pan-y}
+.garage-shell{width:min(850px,100%);padding:4px 10px;margin:auto}
+.garage-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.garage-header h2{font-size:20px;font-style:italic;margin:0;letter-spacing:2px}
+.garage-header strong{color:#f6b34e;font-size:19px;font-variant-numeric:tabular-nums}
+.garage-back{background:#26313b;border:1px solid #ffffff35;border-radius:6px;padding:8px 10px;font-weight:800;font-size:12px}
+.garage-cars{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:8px}
+.garage-car{padding:8px 3px;border-radius:6px;border:1px solid #ffffff26;background:#1b252e;font-size:12px;font-weight:700}
+.garage-car.chosen{border-color:#f6b34e;color:#f6b34e;background:#302b23}
+.garage-content{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.garage-name-line{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.garage-content h3{font-size:14px;margin:0 0 3px;color:#e7eaf0}
+#garage-status{font-size:11px;color:#f6b34e;font-weight:800}
+#garage-preview{height:78px;display:flex;justify-content:center;align-items:center}
+#garage-preview svg{width:100%;height:100%;max-width:255px}
+#garage-preview[data-style="1"] svg{transform:scaleY(.88)}
+#garage-preview[data-style="2"] svg{transform:scaleX(1.06)}
+#garage-preview[data-style="3"] svg{transform:scaleY(.78) scaleX(1.04)}
+.car-stats{display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:9px;color:#aeb9c4}
+.car-stats b{font-size:12px;color:#fff;margin-left:4px}
+#garage-buy{width:100%;max-width:none;padding:8px;margin:7px 0;font-size:12px}
+.paint-label{font-size:9px;letter-spacing:1px;color:#aeb9c4;margin-bottom:5px}
+#garage-paints{display:flex;gap:6px;flex-wrap:wrap}
+.paint-chip{width:27px;height:25px;border:2px solid #ffffff25;border-radius:5px}
+.paint-chip.selected{outline:2px solid #f6b34e;outline-offset:1px}
+.paint-chip:disabled{opacity:.35}
+.upgrade-row{display:flex;align-items:center;justify-content:space-between;gap:7px;padding:7px 0;border-bottom:1px solid #ffffff19}
+.upgrade-row strong{font-size:12px;display:block}.upgrade-row small{font-size:10px;color:#aeb9c4;display:block}
+.upgrade-row button{min-width:64px;background:#304150;border-radius:5px;padding:8px;font-size:12px;font-weight:800}
+.upgrade-row button:disabled{opacity:.42}
+#garage-feedback{font-size:11px;color:#9ae1d2;margin-top:7px;min-height:13px}
+@media(orientation:portrait){.garage-content{grid-template-columns:1fr;gap:14px}.garage-shell{max-width:420px}.garage-cars{grid-template-columns:repeat(2,1fr)}#garage-preview{height:115px}}
+@media(orientation:landscape) and (max-height:360px){.garage-header,.garage-cars{margin-bottom:5px}#garage-preview{height:57px}.garage-content{gap:12px}.upgrade-row{padding:5px 0}.garage-car{padding:6px 3px}.garage-shell{padding:0 7px}.paint-chip{height:22px;width:24px}.garage-header h2{font-size:16px}#garage-buy{margin:5px 0}.race-menu .profile{font-size:8px}}

@@ -2,6 +2,12 @@
 
 An original, mobile-first 3D arcade street-racing game inspired by the spirit of 2000s street racers. No EA assets or code.
 
+## V0.4 — Garage
+- Four original cars with different body profiles and driving characteristics. Buy and equip using saved cash.
+- Per-car engine, transmission, tires and nitrous upgrades, each with three levels. Free paint colors.
+- Garage saves ownership, equipped car, upgrades and balance together; existing cash is migrated automatically. Changes apply to all modes.
+- Garage preview is a stylized side profile; in-game cars use the original 3D coupe geometry with body kits and proportional changes.
+
 ## V0.3 — Pursuits
 - Separate arcade pursuit mode with one to six police cars, five heat levels, flashing lights, contact and partial roadblocks at heat 4/5.
 - Build bounty while driving. Stay more than 65 game meters away from police to evade (6 seconds) and finish cooldown (8 seconds). Stop near police for 4 seconds and lose the pursuit.
@@ -10,7 +16,7 @@ An original, mobile-first 3D arcade street-racing game inspired by the spirit of
 
 ## V0.2 — Street racing
 - Quick Race: two laps, four racers, three AI rivals with corner-aware speeds and lane changes, countdown, position tracker, contact response and results.
-- Easy / Medium / Hard; cash rewards for each completed race, saved locally. No purchases yet.
+- Easy / Medium / Hard; cash rewards for each completed race, saved locally.
 - Time Trial remains available. Pause menu supports resume, restart and main menu. Race reset holds the car for three seconds.
 
 ## V0.1 — Driving prototype
@@ -27,6 +33,6 @@ The first launch requires internet to load the pinned Three.js module from jsDel
 The service worker caches the app for offline use after successful loading.
 
 ## Roadmap
-V0.4 garage; V0.5 rival ladder; V0.6 open world.
+V0.5 rival ladder; V0.6 open world.
 
 This is an early racing game, not a recreation of the original game. Car, environment and UI are procedural/original.
