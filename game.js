@@ -228,6 +228,16 @@ function cityBotPace(path,d,cap){
  return target
 }
 
+function cityLine(path,d){
+ const p=cityPose(path,d,0,false);return{x:p.x,z:p.z,heading:p.heading,half:streetProjection(p.x,p.z).e.w}
+}
+function crossedCityLine(line,ax,az,bx,bz){
+ const fx=Math.sin(line.heading),fz=Math.cos(line.heading),a=(ax-line.x)*fx+(az-line.z)*fz,b=(bx-line.x)*fx+(bz-line.z)*fz;
+ if(a>=0||b<0||b===a)return false;
+ const t=-a/(b-a),px=ax+(bx-ax)*t,pz=az+(bz-az)*t;
+ return Math.abs((px-line.x)*fz-(pz-line.z)*fx)<=line.half+.25
+}
+
 function cityCheckpoint(route,index,x,z){const p=route.points[index];return !!p&&Math.hypot(x-p[0],z-p[1])<=15}
 function cityReward(route,seconds,already){return already||seconds>route.target?0:route.prize}
 function cityRouteStart(route){return cityPose(route.path,0,0,false)}
@@ -382,6 +392,29 @@ for(const p of HUB_POINTS){
  const ring=new T.Mesh(new T.RingGeometry(5.5,6.2,28),m);ring.rotation.x=-Math.PI/2;ring.position.y=.12;group.add(ring);
  const arrow=new T.Mesh(new T.ConeGeometry(1.1,2.5,8),m);arrow.rotation.z=Math.PI;arrow.position.y=4.7;group.add(arrow);hubMarkers.push(group)
 }
+// Start/finish markings are flat geometry above asphalt and center dashes.
+// A circuit uses one common start/finish line.
+const lineWhite=new T.MeshBasicMaterial({color:0xe8eced}),lineBlack=new T.MeshBasicMaterial({color:0x25292e});
+function raceLineMesh(){
+ const g=new T.Group();cityGroup.add(g);g.visible=false;
+ for(let row=0;row<2;row++)for(let i=0;i<20;i++){
+  const tile=new T.Mesh(new T.PlaneGeometry(1, .65),(i+row)%2?lineWhite:lineBlack);
+  tile.rotation.x=-Math.PI/2;tile.position.set(i-9.5,.102,(row-.5)*.65);g.add(tile)
+ }
+ return g
+}
+const cityStartLine=raceLineMesh(),cityFinishLine=raceLineMesh();
+function positionRaceLine(g,line){
+ g.position.set(line.x,0,line.z);g.rotation.y=line.heading;g.scale.x=line.half/10;g.visible=true
+}
+function hideRaceLines(){cityStartLine.visible=false;cityFinishLine.visible=false}
+function showRaceLines(route){
+ hideRaceLines();if(!route?.competitive)return;
+ const start=cityLine(route.path,0),finish=cityLine(route.path,route.path.length);
+ if(route.laps===2){positionRaceLine(cityFinishLine,finish)}
+ else{positionRaceLine(cityStartLine,start);positionRaceLine(cityFinishLine,finish)}
+}
+
 const checkpointMarker=new T.Group();cityGroup.add(checkpointMarker);checkpointMarker.visible=false;
 const checkpointRing=new T.Mesh(new T.RingGeometry(9.5,10.5,40),gateMat);checkpointRing.rotation.x=-Math.PI/2;checkpointRing.position.y=.10;checkpointMarker.add(checkpointRing);
 const beacon=new T.Mesh(new T.ConeGeometry(1.6,3.5,8),gateMat);beacon.rotation.z=Math.PI;beacon.position.y=6;checkpointMarker.add(beacon);
@@ -712,16 +745,16 @@ function pursuitStep(dt){
  if(result)finishPursuit(result==='escaped');
 }
 
-function setCityVisible(active){cityGroup.visible=active;for(const o of circuitMeshes)o.visible=!active;for(const c of traffic)c.model.visible=active;checkpointMarker.visible=false}
+function setCityVisible(active){cityGroup.visible=active;for(const o of circuitMeshes)o.visible=!active;for(const c of traffic)c.model.visible=active;checkpointMarker.visible=false;hideRaceLines()}
 function putTraffic(c){c.pose=cityTrafficPose(c.path,c.distance,c.dir*3.2);c.model.position.set(c.pose.x,.025,c.pose.z);c.model.rotation.y=c.pose.heading+(c.dir<0?Math.PI:0)}
 function startCity(routeId){
  const route=eventRoute(routeId);
  city={route,index:1,clock:0,contact:0,settled:false,competition:null};
  setPlayerPose(route?cityRouteStart(route):hub.pose);hubSaveTick=0;refreshGPS();
  traffic.forEach((c,i)=>{c.distance=c.path.length*(.08+(i%6)*.12+(i>=6?.21:0));putTraffic(c)});
- for(const m of hubMarkers)m.visible=!route;if(route?.competitive)setupCityRace(route);updateCheckpoint();updateCityHUD();if(!route?.competitive)message(route?route.name.toUpperCase():'FREE ROAM · ROCKRIDGE CITY',2);
+ for(const m of hubMarkers)m.visible=!route;if(route?.competitive)setupCityRace(route);showRaceLines(route);updateCheckpoint();updateCityHUD();if(!route?.competitive)message(route?route.name.toUpperCase():'FREE ROAM · ROCKRIDGE CITY',2);
 }
-function updateCheckpoint(){const p=city?.route?.points[city.index];checkpointMarker.visible=!!p;if(p)checkpointMarker.position.set(p[0],0,p[1])}
+function updateCheckpoint(){const r=city?.route,p=r?.points[city.index];checkpointMarker.visible=!!p&&!r.competitive;if(checkpointMarker.visible)checkpointMarker.position.set(p[0],0,p[1])}
 function resetCity(){
  if(city.route){startMode('city',null,eventToken(city.route));return}
  const p=streetProjection(x,z);setPlayerPose({x:p.x,z:p.z,heading:p.heading});message('CAR RESET',1)
@@ -730,8 +763,8 @@ function nearbyActivity(){if(!city||city.route||Math.abs(v)>=2)return null;const
 function updateCityHUD(){
  if(!city)return;$('city-district').textContent=cityDistrict(x,z);
  const p=nearbyActivity(),dest=hubPoint(hub.destination);
- $('city-objective').textContent=city.route?'CHECKPOINT '+city.index+' / '+(city.route.points.length-1):p?p.name:dest?'GPS · '+dest.name:'EXPLORE THE CITY';
- $('city-target').textContent=city.competition?(city.route.laps===2?'LAP '+Math.min(2,1+Math.floor(city.competition.player.distance/(city.route.path.length/2)))+' / 2':'4-CAR SPRINT'):city.route?'TARGET '+format(city.route.target):p?'STOPPED · TAP ENTER':dest?Math.round(gps.distance)+' m · BLUE ROUTE':'TAP MAP FOR GPS';
+ $('city-objective').textContent=city.competition?city.route.name:city.route?'CHECKPOINT '+city.index+' / '+(city.route.points.length-1):p?p.name:dest?'GPS · '+dest.name:'EXPLORE THE CITY';
+ $('city-target').textContent=city.competition?((city.route.laps===2?'LAP '+Math.min(2,1+Math.floor(city.competition.player.distance/(city.route.path.length/2)))+' / 2 · ':'')+Math.max(0,Math.round(city.route.path.length-city.competition.player.distance))+' m LEFT'):city.route?'TARGET '+format(city.route.target):p?'STOPPED · TAP ENTER':dest?Math.round(gps.distance)+' m · BLUE ROUTE':'TAP MAP FOR GPS';
  if(city.competition)$('rank').textContent=cityRaceOrder(cityRaceEntries()).findIndex(e=>e.id===0)+1;
  $('safehouse').disabled=!p;$('safehouse').textContent=p?.kind==='event'?'▶':'⌂';$('safehouse').setAttribute('aria-label',p?'Enter '+p.name:'Stop near a destination');$('safehouse').title=p?'Enter '+p.name:'Stop near a destination';
 }
@@ -757,12 +790,12 @@ function beginCityEvent(base,competitive){
  city.route=competitive?CITY_COMPETITIVE.find(r=>r.id===base.id):base;city.index=1;city.clock=0;city.settled=false;city.contact=0;city.competition=null;elapsed=0;
  $('city-event').classList.add('hidden');setPlayerPose(cityRouteStart(city.route));
  for(const m of hubMarkers)m.visible=false;if(competitive)setupCityRace(city.route);
- hudMode();updateCheckpoint();resumeCity();if(!competitive)message(base.name.toUpperCase(),2)
+ hudMode();showRaceLines(city.route);updateCheckpoint();resumeCity();if(!competitive)message(base.name.toUpperCase(),2)
 }
 function continueCityAfterRoute(){
  if(mode!=='city'||!city?.route||!city.settled)return;
  city.route=null;city.competition=null;city.index=1;city.settled=false;city.clock=0;elapsed=0;city.contact=0;for(const b of bots)b.model.visible=false;for(const c of traffic)c.model.visible=true;hudMode();
- $('city-results').classList.add('hidden');for(const m of hubMarkers)m.visible=true;updateCheckpoint();saveCityPosition();resumeCity();message('FREE ROAM',1.2)
+ $('city-results').classList.add('hidden');for(const m of hubMarkers)m.visible=true;hideRaceLines();updateCheckpoint();saveCityPosition();resumeCity();message('FREE ROAM',1.2)
 }
 function cityCollision(dt,oldX,oldZ){
  city.contact=Math.max(0,city.contact-dt);
@@ -770,13 +803,14 @@ function cityCollision(dt,oldX,oldZ){
  for(const c of traffic){if(!c.model.visible||!c.pose)continue;const dx=x-c.pose.x,dz=z-c.pose.z;if(Math.hypot(dx,dz)<3.3){x=oldX;z=oldZ;if(city.contact<=0){v*=.55;city.contact=.6;message('TRAFFIC CONTACT',.7)}}}
 }
 function cityRaceEntries(){return [city.competition.player,...bots]}
+function gridPose(path,d,lane){const p=cityPose(path,Math.max(0,d),lane,false);if(d<0){p.x+=Math.sin(p.heading)*d;p.z+=Math.cos(p.heading)*d}return p}
 function placeCityBot(b){
- const route=city.route,p=cityPose(route.path,b.distance,b.lane,false);b.pose=p;b.model.position.set(p.x,.025,p.z);b.model.rotation.y=p.heading;
+ const route=city.route,p=gridPose(route.path,b.distance,b.lane);b.pose=p;b.model.position.set(p.x,.025,p.z);b.model.rotation.y=p.heading;
 }
 function setupCityRace(route){
- city.competition={player:{id:0,name:'YOU',distance:0,finish:null},countdown:3,difficulty,collision:0,place:4};
- setPlayerPose(cityPose(route.path,0,3.2,false));
- bots.forEach((b,i)=>{b.name=RIVALS[i].name;b.pace=RIVALS[i].pace;b.bodyMat.color.setHex(RIVALS[i].color);b.distance=[7,7,0][i];b.lane=[-3.2,3.2,-3.2][i];b.speed=0;b.finish=null;b.cooldown=0;b.model.visible=true;placeCityBot(b)});
+ city.competition={player:{id:0,name:'YOU',distance:-10,finish:null},countdown:3,difficulty,collision:0,place:4,finishLine:cityLine(route.path,route.path.length)};
+ setPlayerPose(gridPose(route.path,-10,3.2));
+ bots.forEach((b,i)=>{b.name=RIVALS[i].name;b.pace=RIVALS[i].pace;b.bodyMat.color.setHex(RIVALS[i].color);b.distance=[-3,-3,-10][i];b.lane=[-3.2,3.2,-3.2][i];b.speed=0;b.finish=null;b.cooldown=0;b.model.visible=true;placeCityBot(b)});
  for(const c of traffic)c.model.visible=false;
  $('rank').textContent='4';$('notice').textContent='3';noticeTime=0
 }
@@ -791,7 +825,7 @@ function cityRaceBots(dt){
   if(b.cooldown>0)target*=.75;
   b.speed+=clamp(target-b.speed,-20*dt,cfg.accel*dt);
   const old=b.distance;b.distance=Math.min(r.path.length,b.distance+b.speed*dt);
-  const t=crossFinish(old,b.distance,r.path.length-8,city.clock,dt);if(t!==null){b.finish=t;b.model.visible=false}else placeCityBot(b)
+  const t=crossFinish(old,b.distance,r.path.length,city.clock,dt);if(t!==null){b.finish=t;b.model.visible=false}else placeCityBot(b)
  }
 }
 function cityRaceContact(dt){
@@ -831,9 +865,17 @@ function finishCityRoute(){
 function cityStep(dt){
  const comp=city.competition;if(comp&&comp.countdown>0){comp.countdown=Math.max(0,comp.countdown-dt);$('notice').textContent=comp.countdown>0?String(Math.ceil(comp.countdown)):'GO!';if(!comp.countdown)message('GO!',.9);return}
  city.clock+=dt;elapsed=city.clock;if(comp)cityRaceBots(dt);else for(const c of traffic){c.distance=mod(c.distance+c.dir*c.speed*dt,c.path.length);putTraffic(c)}
- step(dt);if(comp){comp.player.distance=cityPlayerProgress(city.route,city.index,x,z);}
+ const prevX=x,prevZ=z;step(dt);if(comp){comp.player.distance=cityPlayerProgress(city.route,city.index,x,z);}
  if(!city.route){gpsTick+=dt;hubSaveTick+=dt;if(gpsTick>.25)refreshGPS();if(hubSaveTick>=2){hubSaveTick=0;saveCityPosition()}}
- if(city.route&&cityCheckpoint(city.route,city.index,x,z)){city.index++;if(city.index>=city.route.points.length){finishCityRoute();return}updateCheckpoint();message('CHECKPOINT',.8)}
+ if(city.route){
+  const last=city.index===city.route.points.length-1;
+  if(comp&&last){
+   if(crossedCityLine(comp.finishLine,prevX,prevZ,x,z)){city.index++;finishCityRoute();return}
+  }else if(cityCheckpoint(city.route,city.index,x,z)){
+   city.index++;if(city.index>=city.route.points.length){finishCityRoute();return}
+   updateCheckpoint();if(!comp)message('CHECKPOINT',.8)
+  }
+ }
 }
 function drawHubMap(c,canvas,large=false){
  const s=large?Math.min((canvas.width-64)/1000,(canvas.height-56)/930):.24,cx=canvas.width/2,cy=canvas.height/2;
@@ -843,7 +885,7 @@ function drawHubMap(c,canvas,large=false){
  c.strokeStyle='#aab7c1';c.lineWidth=large?6:2;
  for(const e of CITY_EDGES){c.lineWidth=large?(e.w>12?5:2.8):(e.w>12?2.7:1.5);line(e.points.map(p=>({x:p[0],z:p[1]})))}
  if(large){c.font='bold 11px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#a9b6bf';for(const d of CITY_DISTRICTS)c.fillText(d.name.toUpperCase(),cx+d.x*s,cy+d.z*s-15)}
- if(city.route){c.strokeStyle='#f6b34e';c.lineWidth=large?4:2.8;const r=city.route,at=(city.index-1)*r.path.length/(r.points.length-1);line(r.path.points.filter((p,i)=>r.path.cum[i]>=at).map(p=>({x:p[0],z:p[1]})))}
+ if(city.route){const r=city.route,at=(city.index-1)*r.path.length/(r.points.length-1);c.strokeStyle='#866b3e';c.lineWidth=large?4:2.8;line(r.path.points.map(p=>({x:p[0],z:p[1]})));c.strokeStyle='#f6b34e';line(r.path.points.filter((p,i)=>r.path.cum[i]>=at).map(p=>({x:p[0],z:p[1]})))}
  else if(hub.destination){c.strokeStyle='#72caff';c.lineWidth=large?5:2.8;line(gps.points)}
  for(const p of HUB_POINTS){c.fillStyle=p.kind==='garage'?'#61d9ac':'#f6b34e';const px=cx+p.x*s,py=cy+p.z*s;
   if(large){c.beginPath();c.arc(px,py,10,0,Math.PI*2);c.fill();c.fillStyle='#162027';c.font='bold 12px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText(p.kind==='garage'?'G':'R',px,py);if(p.id===hub.destination){c.strokeStyle='#75d4ff';c.lineWidth=3;c.beginPath();c.arc(px,py,14,0,Math.PI*2);c.stroke()}}
@@ -851,7 +893,13 @@ function drawHubMap(c,canvas,large=false){
  }
  for(const car of traffic){if(!car.model.visible||!car.pose)continue;c.fillStyle='#bcc1c6';c.fillRect(cx+car.pose.x*s-1,cy+car.pose.z*s-1,large?4:2,large?4:2)}
  if(city.competition){for(const b of bots){if(!b.model.visible||!b.pose)continue;c.fillStyle=b.hex||'#f29566';c.beginPath();c.arc(cx+b.pose.x*s,cy+b.pose.z*s,large?5:3,0,Math.PI*2);c.fill()}}
- if(city.route){const p=city.route.points[city.index];if(p){c.fillStyle='#f6b34e';c.beginPath();c.arc(cx+p[0]*s,cy+p[1]*s,large?7:4,0,Math.PI*2);c.fill()}}
+ if(city.route){
+  const r=city.route;
+  if(city.competition){
+   const finish=r.points.at(-1),px=cx+finish[0]*s,py=cy+finish[1]*s,k=large?4:2.5;
+   for(let i=0;i<2;i++)for(let j=0;j<2;j++){c.fillStyle=(i+j)%2?'#25292e':'#ffffff';c.fillRect(px+(i-1)*k,py+(j-1)*k,k,k)}
+  }else{const p=r.points[city.index];if(p){c.fillStyle='#f6b34e';c.beginPath();c.arc(cx+p[0]*s,cy+p[1]*s,large?7:4,0,Math.PI*2);c.fill()}}
+ }
  c.restore();c.save();c.translate(large?cx+x*s:cx,large?cy+z*s:cy);if(large)c.rotate(Math.PI-heading);c.beginPath();const k=large?1.8:1;c.moveTo(0,-6*k);c.lineTo(-3.5*k,3*k);c.lineTo(3.5*k,3*k);c.closePath();c.fillStyle='#75d4ff';c.fill();c.restore();
  return{s,cx,cy}
 }
