@@ -2,6 +2,9 @@
 
 An original, mobile-first 3D arcade street-racing game inspired by the spirit of 2000s street racers. No EA assets or code.
 
+## V0.8.1 — Crisp roads
+- Replaced the city-wide raster road texture with three batched, opaque geometric layers: shoulder, asphalt and solid yellow dashes. Shared layer heights and normals keep intersections visually continuous without texture blur. Road widths, routes, GPS and traffic are unchanged.
+
 ## V0.8 — Rockridge 2.0
 - Rebuilt the city as a 23-node, 40-road curved graph, with a perimeter highway and six districts. Procedurally painted single terrain plane avoids road seams.
 - Shared graph drives shortest-path GPS, 12 civilian vehicles, map rendering and six timed events. Route checkpoints follow sampled road centerlines.

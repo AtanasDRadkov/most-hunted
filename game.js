@@ -250,25 +250,63 @@ const cityGroup=new T.Group();scene.add(cityGroup);cityGroup.visible=false;
 const cityConcrete=mat(0x858b8d),cityBuilding=[mat(0x77838c),mat(0xaaa49b),mat(0x727e78),mat(0x9c8577)],cityGlass=mat(0x425867);
 const cityObstacles=[];
 function cityBox(w,h,d,m,x,y,z){return box(w,h,d,m,x,y,z,cityGroup)}
-// A single textured terrain plane prevents overlapping road surfaces or
-// triangular seams. The texture is drawn from the same sampled graph as physics.
-const roadCanvas=document.createElement('canvas');roadCanvas.width=roadCanvas.height=3072;
-const rc=roadCanvas.getContext('2d'),rs=roadCanvas.width/CITY_SIZE;
-rc.fillStyle='#777b61';rc.fillRect(0,0,roadCanvas.width,roadCanvas.height);
-rc.setTransform(rs,0,0,rs,roadCanvas.width/2,roadCanvas.height/2);
-rc.fillStyle='#456b7e';rc.fillRect(485,-CITY_LIMIT,CITY_LIMIT-485,CITY_SIZE);
-rc.fillStyle='#9b9986';rc.fillRect(478,-CITY_LIMIT,7,CITY_SIZE);
-rc.lineCap='round';rc.lineJoin='round';
-function paintRoad(e,width,color){rc.beginPath();e.points.forEach(([x,z],i)=>i?rc.lineTo(x,z):rc.moveTo(x,z));rc.lineWidth=width;rc.strokeStyle=color;rc.stroke()}
-for(const e of CITY_EDGES)paintRoad(e,e.w*2+3,'#9a9487');
-for(const e of CITY_EDGES)paintRoad(e,e.w*2,'#3b4147');
-// Dashed lane markings stop before intersections; no additional road meshes.
-rc.lineCap='butt';
-for(const e of CITY_EDGES){rc.strokeStyle='#ddbb70';rc.lineWidth=.48;
- for(let d=18;d<e.length-22;d+=13){const a=cityPose(e,d,0,false),b=cityPose(e,Math.min(d+5,e.length-18),0,false);rc.beginPath();rc.moveTo(a.x,a.z);rc.lineTo(b.x,b.z);rc.stroke()}
+// Crisp, batched road geometry. All asphalt pieces share one height,
+// opaque material and identical normals; overlaps have identical shading.
+// Separate elevation layers prevent shoulder/asphalt/marking depth fighting.
+function citySurfaceBuilder(y){
+ const pos=[],idx=[];
+ function vertex(x,z){const i=pos.length/3;pos.push(x,y,z);return i}
+ function tri(a,b,c){
+  const ax=pos[3*a],az=pos[3*a+2],bx=pos[3*b],bz=pos[3*b+2],cx=pos[3*c],cz=pos[3*c+2];
+  const cross=(bx-ax)*(cz-az)-(bz-az)*(cx-ax);
+  if(Math.abs(cross)<1e-9)return;
+  if(cross>0)idx.push(a,c,b);else idx.push(a,b,c)
+ }
+ function quad(ax,az,bx,bz,cx,cz,dx,dz){
+  const a=vertex(ax,az),b=vertex(bx,bz),c=vertex(cx,cz),d=vertex(dx,dz);tri(a,b,c);tri(a,c,d)
+ }
+ function strip(a,b,r){
+  const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<1e-8)return;
+  const nx=dz/len*r,nz=-dx/len*r;
+  quad(a[0]+nx,a[1]+nz,b[0]+nx,b[1]+nz,b[0]-nx,b[1]-nz,a[0]-nx,a[1]-nz)
+ }
+ function disc(x,z,r){
+  const center=vertex(x,z),ring=[];
+  for(let i=0;i<24;i++){const a=i*Math.PI/12;ring.push(vertex(x+Math.cos(a)*r,z+Math.sin(a)*r))}
+  for(let i=0;i<24;i++)tri(center,ring[i],ring[(i+1)%24])
+ }
+ function road(e,r){for(let i=1;i<e.points.length;i++)strip(e.points[i-1],e.points[i],r);for(const p of e.points)disc(p[0],p[1],r)}
+ return{pos,idx,quad,strip,disc,road}
 }
-const roadTex=new T.CanvasTexture(roadCanvas);roadTex.colorSpace=T.SRGBColorSpace;roadTex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
-const terrain=new T.Mesh(new T.PlaneGeometry(CITY_SIZE,CITY_SIZE),new T.MeshStandardMaterial({map:roadTex,roughness:1}));terrain.rotation.x=-Math.PI/2;terrain.position.y=.04;cityGroup.add(terrain);
+function buildCitySurfaces(edges,pose){
+ const shoulder=citySurfaceBuilder(.015),asphalt=citySurfaceBuilder(.045),marks=citySurfaceBuilder(.075);
+ for(const e of edges){
+  shoulder.road(e,e.w+1.5);asphalt.road(e,e.w);
+  // Flat, solid yellow dashes follow the actual centerline.
+  for(let d=18;d<e.length-22;d+=13){
+   const end=Math.min(d+5,e.length-18),count=Math.max(1,Math.ceil((end-d)/1.5));
+   for(let j=0;j<count;j++){
+    const a=pose(e,d+(end-d)*j/count,0,false),b=pose(e,d+(end-d)*(j+1)/count,0,false);
+    marks.strip([a.x,a.z],[b.x,b.z],.24)
+   }
+   for(let j=1;j<count;j++){const p=pose(e,d+(end-d)*j/count,0,false);marks.disc(p.x,p.z,.24)}
+  }
+ }
+ return{shoulder,asphalt,marks}
+}
+// Ground remains continuous; only the water and shoreline need a base plane.
+const cityWater=new T.Mesh(new T.PlaneGeometry(CITY_LIMIT-485,CITY_SIZE),mat(0x456b7e,1));cityWater.rotation.x=-Math.PI/2;cityWater.position.set((485+CITY_LIMIT)/2,-.025,0);cityGroup.add(cityWater);
+const cityShore=new T.Mesh(new T.PlaneGeometry(7,CITY_SIZE),mat(0x9b9986));cityShore.rotation.x=-Math.PI/2;cityShore.position.set(481.5,-.02,0);cityGroup.add(cityShore);
+function addCitySurface(data,material){
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(data.pos,3));
+ const normals=new Float32Array(data.pos.length);for(let i=1;i<normals.length;i+=3)normals[i]=1;
+ g.setAttribute('normal',new T.BufferAttribute(normals,3));g.setIndex(data.idx);g.computeBoundingSphere();
+ const mesh=new T.Mesh(g,material);cityGroup.add(mesh)
+}
+const citySurfaces=buildCitySurfaces(CITY_EDGES,cityPose);
+addCitySurface(citySurfaces.shoulder,shoulder);
+addCitySurface(citySurfaces.asphalt,asphalt);
+addCitySurface(citySurfaces.marks,mat(0xddbb70,1));
 // Buildings and roadside vegetation are generated only where they clear roads.
 let citySeed=8237;function crnd(){citySeed=(Math.imul(citySeed,1664525)+1013904223)>>>0;return citySeed/4294967296}
 function clearBuilding(x,z,w,d){
