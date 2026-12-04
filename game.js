@@ -131,7 +131,7 @@ function hudMode(){const racing=mode==='race';$('race-position').hidden=!racing;
 function showMenu(){running=false;clear();screen='menu';race=null;mode='trial';for(const b of bots)b.model.visible=false;resetCar(true);$('notice').textContent='';hudMode();showCash();$('main-options').hidden=false;$('pause-options').hidden=true;$('subtitle').textContent='Industrial Loop · Choose your race';$('menu').classList.remove('hidden');$('results').classList.add('hidden')}
 function startMode(next){mode=next;screen='playing';race=null;started=true;elapsed=0;lap=1;progress=0;lapValid=true;noticeTime=0;for(const b of bots)b.model.visible=next==='race';
  if(next==='race'){
-  const start=-12;race={clock:0,countdown:3,player:{id:0,name:'YOU',distance:start,finish:null},lastTrack:mod(start,roadLength),difficulty,settled:false,collision:0,penalty:0,resetHold:0,place:4,reward:0};
+  const start=-13;race={clock:0,countdown:3,player:{id:0,name:'YOU',distance:start,finish:null},lastTrack:mod(start,roadLength),difficulty,settled:false,collision:0,penalty:0,resetHold:0,place:4,reward:0};
   setPlayerPose(trackPose(samples,roadLength,start,3.1));
   bots.forEach((b,i)=>{b.distance=[-5,-5,-12][i];b.lane=[-3.1,3.1,-3.1][i];b.targetLane=b.lane;b.speed=0;b.finish=null;b.cooldown=0;putBot(b)});
   $('notice').textContent='3';$('rank').textContent='4';
