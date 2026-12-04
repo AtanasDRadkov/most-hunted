@@ -2,6 +2,12 @@
 
 An original, mobile-first 3D arcade street-racing game inspired by the spirit of 2000s street racers. No EA assets or code.
 
+## V0.5 — Blacklist career
+- Fifteen original rivals (#15 through #1), cumulative Quick Race wins, successful police escapes, banked bounty and highest escaped heat requirements. Existing career statistics count.
+- Unlock the current rival's two-lap head-to-head challenge; defeat them to advance and receive a cash prize. Boss pace is independent of Quick Race difficulty. No payout for a loss, no replay farming.
+- Three extra cars: Venom X (after 3 rivals), Tempest R (after 8), Sovereign (free after all 15). Existing cars remain available.
+- Career progress persists locally.
+
 ## V0.4 — Garage
 - Four original cars with different body profiles and driving characteristics. Buy and equip using saved cash.
 - Per-car engine, transmission, tires and nitrous upgrades, each with three levels. Free paint colors.
@@ -33,6 +39,6 @@ The first launch requires internet to load the pinned Three.js module from jsDel
 The service worker caches the app for offline use after successful loading.
 
 ## Roadmap
-V0.5 rival ladder; V0.6 open world.
+V0.6 open world.
 
 This is an early racing game, not a recreation of the original game. Car, environment and UI are procedural/original.

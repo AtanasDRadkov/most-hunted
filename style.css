@@ -111,3 +111,26 @@ body.garage-open,body.garage-open #game{touch-action:pan-y}
 #garage-feedback{font-size:11px;color:#9ae1d2;margin-top:7px;min-height:13px}
 @media(orientation:portrait){.garage-content{grid-template-columns:1fr;gap:14px}.garage-shell{max-width:420px}.garage-cars{grid-template-columns:repeat(2,1fr)}#garage-preview{height:115px}}
 @media(orientation:landscape) and (max-height:360px){.garage-header,.garage-cars{margin-bottom:5px}#garage-preview{height:57px}.garage-content{gap:12px}.upgrade-row{padding:5px 0}.garage-car{padding:6px 3px}.garage-shell{padding:0 7px}.paint-chip{height:22px;width:24px}.garage-header h2{font-size:16px}#garage-buy{margin:5px 0}.race-menu .profile{font-size:8px}}
+
+/* V0.5 career: a compact scrollable ladder and explicit milestones. */
+.career-button{color:#f6b34e;border-color:#b7a16a}
+#career-rank,#boss-hud,#boss-reward-note{color:#f6b34e;font-weight:700}
+#career{background:#111820f7;overflow:auto;touch-action:pan-y}
+.career-shell{width:min(850px,100%);padding:5px 10px;margin:auto}
+.career-content{display:grid;grid-template-columns:1fr 1.25fr;gap:16px;align-items:start}
+.career-list{display:grid;grid-template-columns:repeat(2,1fr);gap:4px}
+.rival-item{background:#202a33;border:1px solid #ffffff24;border-radius:5px;padding:7px 4px;font-size:11px;text-align:left;font-weight:700}
+.rival-item.selected{color:#f6b34e;border-color:#f6b34e}.rival-item.cleared{color:#83d8ad}
+.rival-detail h3{font-size:23px;font-style:italic;margin:0 0 3px}
+#rival-state{font-size:10px;font-weight:800;color:#f6b34e;letter-spacing:.7px}
+#rival-prize,#rival-unlock{font-size:11px;color:#c4cdd1;margin:4px 0}
+#rival-unlock{color:#83d8ad}
+.milestone{display:grid;grid-template-columns:1fr auto;gap:3px;font-size:11px;margin:7px 0;color:#c4cdd1}
+.milestone b{font-variant-numeric:tabular-nums;color:#fff}.milestone.met b{color:#83d8ad}
+.milestone-meter{grid-column:1/-1;height:4px;border-radius:3px;background:#ffffff20;overflow:hidden}
+.milestone-meter i{display:block;height:100%;background:#f6b34e}.milestone.met i{background:#83d8ad}
+#rival-challenge{width:100%;max-width:none;font-size:12px;padding:10px;margin-top:5px}
+#career-count{font-size:13px}
+.garage-cars{grid-template-columns:repeat(4,1fr)}
+@media(orientation:portrait){.career-content{grid-template-columns:1fr}.career-list{grid-template-columns:repeat(3,1fr)}.garage-cars{grid-template-columns:repeat(2,1fr)}}
+@media(orientation:landscape) and (max-height:420px){.race-menu .brand h1{font-size:40px;margin:5px 0}.menu-actions .help{display:none}.menu-actions .secondary{padding:7px;margin-top:5px}.menu-actions .primary{padding:9px}.race-menu .profile{font-size:9px}.rival-item{padding:5px 4px}.milestone{margin:5px 0}.career-shell{padding:0 8px}.garage-car{padding:5px 3px}}

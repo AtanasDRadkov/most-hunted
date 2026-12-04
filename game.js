@@ -36,7 +36,10 @@ const CARS=[
  {id:'coupe',name:'Raven GT',price:0,top:61,accel:13.5,grip:1,boost:17,paint:0xc2cbd1,stripe:0x204d79,scale:[1,1,1],style:0},
  {id:'sport',name:'Vortex RS',price:1200,top:65,accel:15,grip:1.07,boost:18,paint:0xc24b36,stripe:0x252b33,scale:[1.04,.88,.94],style:1},
  {id:'muscle',name:'Titan V8',price:2400,top:69,accel:17,grip:.96,boost:19,paint:0xe4aa38,stripe:0x292c30,scale:[1.08,1.06,1.06],style:2},
- {id:'super',name:'Spectre R',price:4500,top:75,accel:19,grip:1.14,boost:20,paint:0x324e83,stripe:0xc4c9d1,scale:[1.09,.78,1.03],style:3}
+ {id:'super',name:'Spectre R',price:4500,top:75,accel:19,grip:1.14,boost:20,paint:0x324e83,stripe:0xc4c9d1,scale:[1.09,.78,1.03],style:3},
+ {id:'venom',name:'Venom X',price:3200,top:77,accel:19.5,grip:1.12,boost:21,paint:0x337c62,stripe:0x242a31,scale:[1.05,.84,1.04],style:1,unlock:3},
+ {id:'tempest',name:'Tempest R',price:5500,top:82,accel:21,grip:1.17,boost:22,paint:0xe8e9e5,stripe:0x324e83,scale:[1.11,.80,1.05],style:3,unlock:8},
+ {id:'sovereign',name:'Sovereign',price:0,top:87,accel:23,grip:1.21,boost:24,paint:0x242a31,stripe:0xe4aa38,scale:[1.13,.79,1.08],style:3,unlock:15}
 ];
 const UPGRADES=[{id:'engine',label:'Engine',cost:350,desc:'+10% acceleration'},{id:'transmission',label:'Transmission',cost:400,desc:'+5% top speed'},{id:'tires',label:'Tires',cost:300,desc:'+8% steering & braking'},{id:'nitro',label:'Nitrous',cost:300,desc:'+25% boost duration'}];
 const PAINTS=[{name:'Silver',color:0xc2cbd1},{name:'Red',color:0xc24b36},{name:'Blue',color:0x324e83},{name:'Gold',color:0xe4aa38},{name:'Black',color:0x242a31},{name:'White',color:0xe8e9e5},{name:'Green',color:0x337c62}];
@@ -57,6 +60,13 @@ function upgradePrice(u,level){return u.cost*(level+1)}
 function buyCar(g,id){const c=carById(id);if(!c||g.owned[id]||g.cash<c.price)return false;g.cash-=c.price;g.owned[id]=newCarRecord(c);g.selected=id;return true}
 function buyUpgrade(g,id,key){const r=g.owned[id],u=UPGRADES.find(a=>a.id===key);if(!r||!u||r[key]>=3)return false;const cost=upgradePrice(u,r[key]);if(g.cash<cost)return false;g.cash-=cost;r[key]++;return true}
 function performanceFor(c,r){return{top:c.top*(1+.05*r.transmission),accel:c.accel*(1+.10*r.engine),grip:c.grip*(1+.08*r.tires),boost:c.boost,boostTime:1+.25*r.nitro,boostAccel:7*(1+.08*r.nitro)}}
+
+// Original 15-rival career. Requirements are cumulative, not spent.
+const LADDER=['Switch','Torque','Rook','Frost','Wraith','Jinx','Mantis','Riot','Cipher','Havoc','Phantom','Reaper','Vandal','Apex','Overlord'].map((name,i)=>({name,rank:15-i,wins:i+1,escapes:1+Math.floor(i/3),bounty:350+i*450,heat:1+Math.floor(i/4),speed:26+i*1.65,accel:7+i*.36,prize:650+i*150,color:[0x993c32,0x396a92,0x839347,0x976ba5,0xe4aa38][i%5]}));
+function normalizeCareer(raw){return {cleared:Math.max(0,Math.min(LADDER.length,Number.isInteger(raw?.cleared)?raw.cleared:0))}}
+function careerReady(r,s){return !!r&&s.wins>=r.wins&&s.escapes>=r.escapes&&s.bounty>=r.bounty&&s.highest>=r.heat}
+function carUnlocked(c,career){return !c.unlock||career.cleared>=c.unlock}
+function bossWin(career,index){if(index!==career.cleared||index>=LADDER.length)return false;career.cleared++;return true}
 
 function init(T){
 const scene=new T.Scene();scene.background=new T.Color(0xb6c6cb);scene.fog=new T.Fog(0xb6c6cb,130,420);
@@ -96,7 +106,7 @@ const shadow=new T.Mesh(new T.PlaneGeometry(2.8,5.1),new T.MeshBasicMaterial({co
 const boostFlames=[];for(const x of [-.65,.65]){const f=new T.Mesh(new T.ConeGeometry(.13,.85,8),new T.MeshBasicMaterial({color:0x65cfff,transparent:true,opacity:.85}));f.rotation.x=-Math.PI/2;f.position.set(x,.38,-2.55);f.visible=false;car.add(f);boostFlames.push(f)}
 const bots=RIVALS.map((r,i)=>{const model=car.clone(true),body=mat(r.color,.28),stripeMat=mat(i===1?0xabb6be:0x242b32,.4);
  model.traverse(o=>{if(o.isMesh){if(o.material===paint)o.material=body;else if(o.material===blue)o.material=stripeMat;}});
- scene.add(model);model.visible=false;return {...r,id:i+1,model,distance:0,lane:0,targetLane:0,speed:0,finish:null,pose:null,cooldown:0};});
+ scene.add(model);model.visible=false;return {...r,id:i+1,model,bodyMat:body,distance:0,lane:0,targetLane:0,speed:0,finish:null,pose:null,cooldown:0};});
 // Original police cruiser models, pooled for mobile performance.
 const policePaint=mat(0x1d2735,.35),policeWhite=mat(0xe7e8e5,.4);
 const lightRed=new T.MeshBasicMaterial({color:0xff2525}),lightBlue=new T.MeshBasicMaterial({color:0x278aff}),lightOff=new T.MeshBasicMaterial({color:0x37404a});
@@ -178,7 +188,7 @@ for(const b of buttons){
  b.addEventListener('pointerdown',e=>{if(!running||e.pointerType==='touch'||e.button!==0)return;e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}pointer.set('ptr:'+e.pointerId,b.dataset.control);refresh()});
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,e=>{if(e.pointerType==='touch')return;pointer.delete('ptr:'+e.pointerId);refresh()});
 }
-addEventListener('keydown',e=>{if(mapping[e.code]&&running){e.preventDefault();keys.add(e.code);refresh()}if(e.code==='Escape'&&!e.repeat)pause();if(e.code==='KeyR'&&running&&!e.repeat)startMode(mode)});
+addEventListener('keydown',e=>{if(mapping[e.code]&&running){e.preventDefault();keys.add(e.code);refresh()}if(e.code==='Escape'&&!e.repeat)pause();if(e.code==='KeyR'&&running&&!e.repeat)startMode(mode,race?.bossIndex??null)});
 addEventListener('keyup',e=>{keys.delete(e.code);refresh()});
 addEventListener('blur',()=>{if(running)pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)pause()});
@@ -189,6 +199,9 @@ let mode='trial',race=null,pursuit=null,screen='menu',difficulty=read('mh-diffic
 if(!DIFFICULTY[difficulty])difficulty='easy';
 let garageRaw=null;try{garageRaw=JSON.parse(read('mh-garage','null'))}catch{}
 let garage=normalizeGarage(garageRaw,Number(read('mh-cash','0'))||0);
+let careerRaw=null;try{careerRaw=JSON.parse(read('mh-career','null'))}catch{}
+let career=normalizeCareer(careerRaw),careerView=career.cleared;
+function saveCareer(){save('mh-career',JSON.stringify(career))}
 let cash=garage.cash,garageView=garage.selected,driveSpec=performanceFor(carById(garage.selected),garage.owned[garage.selected]);
 function persistGarage(){garage.cash=cash;save('mh-garage',JSON.stringify(garage));save('mh-cash',cash)}
 function applyCar(){const c=carById(garage.selected),r=garage.owned[c.id];driveSpec=performanceFor(c,r);paint.color.setHex(r.paint);blue.color.setHex(c.stripe);car.scale.set(...c.scale);for(let i=1;i<kits.length;i++)kits[i].visible=i===c.style;shadow.scale.set(c.scale[0],c.scale[2],1)}
@@ -199,7 +212,7 @@ let stats={...statsDefaults};
 try{const raw=JSON.parse(read('mh-stats','{}'));for(const k of Object.keys(statsDefaults))if(Number.isFinite(raw[k])&&raw[k]>=0)stats[k]=raw[k]}catch{}
 function saveStats(){save('mh-stats',JSON.stringify(stats))}
 function showStats(){$('profile-stats').textContent=stats.wins+' wins · '+stats.escapes+' escapes · '+Math.floor(stats.bounty).toLocaleString('en-US')+' bounty';$('profile-record').textContent='Best chase '+format(stats.longest)+' · Heat '+stats.highest+' · '+stats.busted+' busted'}
-function showCash(){$('cash').textContent='$'+cash.toLocaleString('en-US');$('active-car').textContent=carById(garage.selected).name}
+function showCash(){$('cash').textContent='$'+cash.toLocaleString('en-US');$('active-car').textContent=carById(garage.selected).name;$('career-rank').textContent=career.cleared===15?'BLACKLIST COMPLETE':'NEXT · #'+LADDER[career.cleared].rank+' '+LADDER[career.cleared].name}
 let x=0,z=0,heading=0,v=0,steer=0,nitro=1,running=false,started=false,lap=1,elapsed=0,best=Number(read('mh-best','0'))||0,progress=0,lastIndex=0,noticeTime=0,boosting=false,lapValid=true,off=false;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 function format(t){const cs=Math.floor(t*100);return String(Math.floor(cs/6000)).padStart(2,'0')+':'+String(Math.floor(cs/100)%60).padStart(2,'0')+'.'+String(cs%100).padStart(2,'0')}
@@ -207,14 +220,17 @@ function message(s,t=2){$('notice').textContent=s;noticeTime=t}
 function setPlayerPose(p){x=p.x;z=p.z;heading=p.heading;v=0;steer=0;nitro=1;off=false;boosting=false;clear();car.position.set(x,.025,z);car.rotation.y=heading;for(const f of boostFlames)f.visible=false;camera.position.set(x-Math.sin(heading)*9.5,4.8,z-Math.cos(heading)*9.5);camera.lookAt(x+Math.sin(heading)*4,1.2,z+Math.cos(heading)*4)}
 function resetCar(full){const n=full?0:nearest(x,z).index,p=samples[n];setPlayerPose({x:p.x,z:p.z,heading:Math.atan2(p.tx,p.tz)});lastIndex=n;if(full){lap=1;elapsed=0;progress=0;lapValid=true;message('DRIVE!',1.5)}else{lapValid=false;message('CAR RESET · LAP INVALID',2)}$('lap').textContent=lap}
 function putBot(b){b.pose=trackPose(samples,roadLength,b.distance,b.lane);b.model.position.set(b.pose.x,.025,b.pose.z);b.model.rotation.y=b.pose.heading}
-function hudMode(){const racing=mode==='race',chasing=mode==='pursuit';$('pursuit-hud').hidden=!chasing;$('lap-line').hidden=chasing;$('trial-best').hidden=mode!=='trial';$('reset').hidden=chasing;$('race-position').hidden=!racing;$('lap-max').textContent=racing?' / 2':'';$('clock-label').hidden=mode==='trial';$('clock-label').textContent=chasing?'PURSUIT TIME':'RACE TIME'}
-function showMenu(){document.body.classList.remove('garage-open');$('garage').classList.add('hidden');applyCar();running=false;clear();screen='menu';race=null;pursuit=null;hidePolice();mode='trial';for(const b of bots)b.model.visible=false;resetCar(true);$('notice').textContent='';hudMode();showCash();showStats();$('pursuit-results').classList.add('hidden');$('main-options').hidden=false;$('pause-options').hidden=true;$('subtitle').textContent='Industrial Loop · Choose your race';$('menu').classList.remove('hidden');$('results').classList.add('hidden')}
-function startMode(next){applyCar();mode=next;screen='playing';race=null;pursuit=null;hidePolice();$('pursuit-results').classList.add('hidden');started=true;elapsed=0;lap=1;progress=0;lapValid=true;noticeTime=0;for(const b of bots)b.model.visible=next==='race';
+function hudMode(){const racing=mode==='race',chasing=mode==='pursuit';$('pursuit-hud').hidden=!chasing;$('lap-line').hidden=chasing;$('trial-best').hidden=mode!=='trial';$('reset').hidden=chasing;$('race-position').hidden=!racing;$('rank-max').textContent=racing&&race?.boss?' / 2':' / 4';$('boss-hud').hidden=!(racing&&race?.boss);$('boss-hud').textContent=racing&&race?.boss?'#'+race.boss.rank+' '+race.boss.name:'';$('lap-max').textContent=racing?' / 2':'';$('clock-label').hidden=mode==='trial';$('clock-label').textContent=chasing?'PURSUIT TIME':'RACE TIME'}
+function showMenu(){$('career').classList.add('hidden');document.body.classList.remove('garage-open');$('garage').classList.add('hidden');applyCar();running=false;clear();screen='menu';race=null;pursuit=null;hidePolice();mode='trial';for(const b of bots)b.model.visible=false;resetCar(true);$('notice').textContent='';hudMode();showCash();showStats();$('pursuit-results').classList.add('hidden');$('main-options').hidden=false;$('pause-options').hidden=true;$('subtitle').textContent='Industrial Loop · Choose your race';$('menu').classList.remove('hidden');$('results').classList.add('hidden')}
+function startMode(next,bossIndex=null){if(bossIndex!==null&&(bossIndex!==career.cleared||!careerReady(LADDER[bossIndex],stats)))return;document.body.classList.remove('garage-open');$('career').classList.add('hidden');applyCar();mode=next;screen='playing';race=null;pursuit=null;hidePolice();$('pursuit-results').classList.add('hidden');started=true;elapsed=0;lap=1;progress=0;lapValid=true;noticeTime=0;for(const b of bots)b.model.visible=next==='race';
  if(next==='race'){
-  const start=-13;race={clock:0,countdown:3,player:{id:0,name:'YOU',distance:start,finish:null},lastTrack:mod(start,roadLength),difficulty,settled:false,collision:0,penalty:0,resetHold:0,place:4,reward:0};
+  const boss=bossIndex===null?null:LADDER[bossIndex];
+  const start=boss?-12:-13;race={clock:0,countdown:3,player:{id:0,name:'YOU',distance:start,finish:null},lastTrack:mod(start,roadLength),difficulty,boss,bossIndex,settled:false,collision:0,penalty:0,resetHold:0,place:boss?2:4,reward:0};
   setPlayerPose(trackPose(samples,roadLength,start,3.1));
-  bots.forEach((b,i)=>{b.distance=[-5,-5,-12][i];b.lane=[-3.1,3.1,-3.1][i];b.targetLane=b.lane;b.speed=0;b.finish=null;b.cooldown=0;putBot(b)});
-  $('notice').textContent='3';$('rank').textContent='4';
+  bots.forEach((b,i)=>{b.name=boss&&i===0?boss.name:RIVALS[i].name;b.pace=boss?1:RIVALS[i].pace;b.model.visible=!boss||i===0;
+ b.model.traverse(o=>{if(o.isMesh&&o.material===b.bodyMat)o.material.color.setHex(boss&&i===0?boss.color:RIVALS[i].color)});
+ b.distance=[-5,-5,-12][i];b.lane=[-3.1,3.1,-3.1][i];b.targetLane=b.lane;b.speed=0;b.finish=null;b.cooldown=0;putBot(b)});
+  $('notice').textContent='3';$('rank').textContent=boss?'2':'4';
  }else if(next==='pursuit'){startPursuit()}else resetCar(true);
  hudMode();$('lap').textContent='1';$('menu').classList.add('hidden');$('results').classList.add('hidden');running=true;lastFrame=performance.now()
 }
@@ -222,12 +238,13 @@ function pause(){if(!running)return;running=false;clear();screen='paused';$('sub
 function resume(){screen='playing';$('menu').classList.add('hidden');running=true;clear();lastFrame=performance.now()}
 function resetDuringRace(){const n=nearest(x,z),d=trackDistance(samples,roadLength,x,z,n.index);setPlayerPose(trackPose(samples,roadLength,d,0));race.lastTrack=d;race.collision=1;message('RESET · TIME PENALTY',1.6);race.resetHold=3}
 $('pause').onclick=pause;$('reset').onclick=()=>{if(running&&mode!=='pursuit'){if(mode==='race'){if(race.countdown<=0)resetDuringRace()}else resetCar(false)}};
-$('start').onclick=()=>startMode('race');$('trial').onclick=()=>startMode('trial');$('pursuit-start').onclick=()=>startMode('pursuit');$('pursuit-again').onclick=()=>startMode('pursuit');$('pursuit-menu').onclick=showMenu;$('resume').onclick=resume;$('restart').onclick=()=>startMode(mode);$('quit').onclick=showMenu;$('again').onclick=()=>startMode('race');$('back-menu').onclick=showMenu;
-function raceEntries(){return [race.player,...bots]}
+$('start').onclick=()=>startMode('race');$('trial').onclick=()=>startMode('trial');$('pursuit-start').onclick=()=>startMode('pursuit');$('pursuit-again').onclick=()=>startMode('pursuit');$('pursuit-menu').onclick=showMenu;$('resume').onclick=resume;$('restart').onclick=()=>startMode(mode,race?.bossIndex??null);$('quit').onclick=showMenu;$('again').onclick=()=>{if(race?.boss&&race.place===1){showMenu();openCareer()}else startMode('race',race?.bossIndex??null)};$('back-menu').onclick=showMenu;
+function activeRivals(){return race?.boss?bots.slice(0,1):bots}
+function raceEntries(){return [race.player,...activeRivals()]}
 function updateBots(dt,playerPresent=true){
- const cfg=DIFFICULTY[race.difficulty],total=roadLength*RACE_LAPS;
+ const cfg=race.boss?{speed:race.boss.speed,accel:race.boss.accel}:DIFFICULTY[race.difficulty],total=roadLength*RACE_LAPS;
  const playerLane=playerPresent?nearest(x,z).offset:0;
- for(const b of bots){
+ for(const b of activeRivals()){
   if(b.finish!==null&&b.distance>total+160){b.model.visible=false;continue}
   b.cooldown=Math.max(0,b.cooldown-dt);
   const obstacles=bots.filter(o=>o!==b&&o.model.visible).map(o=>({distance:o.distance,lane:o.lane,speed:o.speed}));
@@ -267,9 +284,11 @@ function renderResults(){
   const rank=document.createElement('span'),name=document.createElement('strong'),time=document.createElement('span');rank.textContent=i+1;name.textContent=entry.name;time.textContent=entry.finish===null?'Racing…':format(entry.finish);row.append(rank,name,time);$('results-list').append(row)}
 }
 function finishRace(){
- if(race.settled)return;race.settled=true;race.place=raceRank(raceEntries()).findIndex(e=>e.id===0)+1;race.reward=rewardFor(race.place,race.difficulty);cash+=race.reward;persistGarage();if(race.place===1){stats.wins++;saveStats()}showCash();
+ if(race.settled)return;race.settled=true;race.place=raceRank(raceEntries()).findIndex(e=>e.id===0)+1;race.reward=race.boss?(race.place===1?race.boss.prize:0):rewardFor(race.place,race.difficulty);
+ if(race.boss&&race.place===1){if(bossWin(career,race.bossIndex)){saveCareer();if(career.cleared===15&&!garage.owned.sovereign){garage.owned.sovereign=newCarRecord(carById('sovereign'))}}else race.reward=0}
+ cash+=race.reward;persistGarage();if(race.place===1&&!race.boss){stats.wins++;saveStats()}showCash();
  running=false;screen='results';clear();v=0;boosting=false;for(const f of boostFlames)f.visible=false;
- $('notice').textContent='';$('finish-title').textContent=['','1ST PLACE','2ND PLACE','3RD PLACE','4TH PLACE'][race.place];$('finish-reward').textContent='+$'+race.reward.toLocaleString('en-US');$('finish-cash').textContent='BANK $'+cash.toLocaleString('en-US');$('results').classList.remove('hidden');renderResults()
+ $('notice').textContent='';$('finish-title').textContent=race.boss?(race.place===1?(career.cleared===15?'MOST HUNTED':'RIVAL DEFEATED'):'RIVAL WINS'):['','1ST PLACE','2ND PLACE','3RD PLACE','4TH PLACE'][race.place];$('result-kicker').textContent=race.boss?'BLACKLIST · #'+race.boss.rank+' '+race.boss.name:'RACE COMPLETE';$('again').textContent=race.boss?(race.place===1?'BLACKLIST':'RETRY RIVAL'):'RACE AGAIN';$('boss-reward-note').textContent=race.boss&&race.place===1?([3,8,15].includes(career.cleared)?(career.cleared===15?'Sovereign awarded!':(career.cleared===3?'Venom X':'Tempest R')+' unlocked in garage.'):'Next rival unlocked.') :'';$('finish-reward').textContent='+$'+race.reward.toLocaleString('en-US');$('finish-cash').textContent='BANK $'+cash.toLocaleString('en-US');$('results').classList.remove('hidden');renderResults()
 }
 function raceStep(dt){
  if(race.countdown>0){race.countdown=Math.max(0,race.countdown-dt);$('notice').textContent=race.countdown>0?String(Math.ceil(race.countdown)):'GO!';if(race.countdown===0)message('GO!',.9);return}
@@ -285,19 +304,35 @@ function openGarage(){if(running||screen!=='menu')return;screen='garage';garageV
 function renderGarage(){
  const c=carById(garageView),r=garage.owned[c.id],spec=performanceFor(c,r||newCarRecord(c));
  $('garage-cash').textContent=money(cash);$('garage-name').textContent=c.name;
- $('garage-status').textContent=garage.selected===c.id?'EQUIPPED':r?'OWNED':money(c.price);
+ $('garage-status').textContent=garage.selected===c.id?'EQUIPPED':r?'OWNED':!carUnlocked(c,career)?'LOCKED · '+c.unlock+' RIVALS':money(c.price);
  $('garage-preview').style.setProperty('--car-paint','#'+(r?r.paint:c.paint).toString(16).padStart(6,'0'));
  $('garage-preview').dataset.style=String(c.style);
  $('garage-speed').textContent=Math.round(spec.top*2.23694)+' mph';$('garage-accel').textContent=spec.accel.toFixed(1)+' m/s²';$('garage-grip').textContent=Math.round(spec.grip*100)+'%';$('garage-boost').textContent=(1/.23*spec.boostTime).toFixed(1)+' s';
- const buy=$('garage-buy');buy.textContent=garage.selected===c.id?'EQUIPPED':r?'EQUIP':'BUY & EQUIP · '+money(c.price);
- buy.disabled=garage.selected===c.id||(!r&&cash<c.price);
+ const buy=$('garage-buy');buy.textContent=garage.selected===c.id?'EQUIPPED':r?'EQUIP':!carUnlocked(c,career)?'DEFEAT '+c.unlock+' RIVALS':'BUY & EQUIP · '+money(c.price);
+ buy.disabled=garage.selected===c.id||(!r&&(!carUnlocked(c,career)||cash<c.price));
  $('garage-cars').replaceChildren();for(const item of CARS){const b=document.createElement('button');b.className='garage-car'+(item.id===c.id?' chosen':'');b.textContent=item.name+(garage.selected===item.id?' ✓':'');b.onclick=()=>{garageView=item.id;$('garage-feedback').textContent='';renderGarage()};$('garage-cars').append(b)}
  $('garage-upgrades').replaceChildren();
  for(const u of UPGRADES){const row=document.createElement('div');row.className='upgrade-row';const detail=document.createElement('div'),title=document.createElement('strong'),desc=document.createElement('small'),b=document.createElement('button');const level=r?r[u.id]:0,price=upgradePrice(u,level);title.textContent=u.label+' · '+level+'/3';desc.textContent=u.desc+' / level';detail.append(title,desc);b.textContent=level===3?'MAX':money(price);b.disabled=!r||level===3||cash<price;b.onclick=()=>{garage.cash=cash;if(buyUpgrade(garage,c.id,u.id)){cash=garage.cash;persistGarage();applyCar();$('garage-feedback').textContent=u.label+' upgraded';renderGarage()}};row.append(detail,b);$('garage-upgrades').append(row)}
  $('garage-paints').replaceChildren();for(const p of PAINTS){const b=document.createElement('button');b.className='paint-chip'+(r?.paint===p.color?' selected':'');b.style.backgroundColor='#'+p.color.toString(16).padStart(6,'0');b.title=p.name;b.setAttribute('aria-label',p.name+' paint');b.disabled=!r;b.onclick=()=>{if(!garage.owned[c.id])return;garage.owned[c.id].paint=p.color;persistGarage();applyCar();$('garage-feedback').textContent=p.name+' paint applied';renderGarage()};$('garage-paints').append(b)}
 }
 $('garage-open').onclick=openGarage;$('garage-back').onclick=()=>{$('garage-feedback').textContent='';showMenu()};
-$('garage-buy').onclick=()=>{if(screen!=='garage')return;garage.cash=cash;const id=garageView;if(garage.owned[id])garage.selected=id;else if(!buyCar(garage,id))return;cash=garage.cash;persistGarage();applyCar();$('garage-feedback').textContent=carById(id).name+' equipped';renderGarage()};
+$('garage-buy').onclick=()=>{if(screen!=='garage')return;garage.cash=cash;const id=garageView;if(garage.owned[id])garage.selected=id;else if(!carUnlocked(carById(id),career)||!buyCar(garage,id))return;cash=garage.cash;persistGarage();applyCar();$('garage-feedback').textContent=carById(id).name+' equipped';renderGarage()};
+
+function openCareer(){if(running||screen!=='menu')return;screen='career';careerView=Math.min(career.cleared,LADDER.length-1);$('menu').classList.add('hidden');$('career').classList.remove('hidden');document.body.classList.add('garage-open');renderCareer()}
+function renderCareer(){
+ const r=LADDER[careerView],complete=careerView<career.cleared,locked=careerView>career.cleared;
+ $('career-count').textContent=career.cleared+' / 15 defeated';$('rival-name').textContent='#'+r.rank+' '+r.name;
+ $('rival-state').textContent=complete?'DEFEATED':locked?'LOCKED':careerReady(r,stats)?'CHALLENGE READY':'COMPLETE MILESTONES';
+ $('rival-prize').textContent=money(r.prize)+' prize · 2 laps / head-to-head';
+ $('rival-unlock').textContent=({3:'Unlocks Venom X',8:'Unlocks Tempest R',15:'Win Sovereign for free'})[careerView+1]||'';
+ $('career-list').replaceChildren();
+ LADDER.forEach((a,i)=>{const b=document.createElement('button');b.className='rival-item'+(i===careerView?' selected':'')+(i<career.cleared?' cleared':'');b.textContent='#'+a.rank+' '+a.name+(i<career.cleared?' ✓':i>career.cleared?' · LOCK':'');b.onclick=()=>{careerView=i;renderCareer()};$('career-list').append(b)});
+ const req=[['Quick Race wins',stats.wins,r.wins],['Police escapes',stats.escapes,r.escapes],['Banked bounty',Math.floor(stats.bounty),r.bounty],['Highest escaped heat',stats.highest,r.heat]];
+ $('career-reqs').replaceChildren();for(const [name,value,target] of req){const row=document.createElement('div');row.className='milestone'+(value>=target?' met':'');const label=document.createElement('span'),count=document.createElement('b');label.textContent=name;count.textContent=Math.min(value,target).toLocaleString('en-US')+' / '+target.toLocaleString('en-US')+(value>=target?' ✓':'');const meter=document.createElement('div'),fill=document.createElement('i');meter.className='milestone-meter';fill.style.width=Math.min(100,value/target*100)+'%';meter.append(fill);row.append(label,count,meter);$('career-reqs').append(row)}
+ const challenge=$('rival-challenge');challenge.disabled=complete||locked||!careerReady(r,stats);challenge.textContent=complete?'DEFEATED':locked?'LOCKED':careerReady(r,stats)?'CHALLENGE RIVAL':'MILESTONES REQUIRED';
+}
+$('career-open').onclick=openCareer;$('career-back').onclick=showMenu;$('rival-challenge').onclick=()=>{if(screen==='career')startMode('race',careerView)};
+$('career-race').onclick=()=>{if(screen==='career')startMode('race')};$('career-pursuit').onclick=()=>{if(screen==='career')startMode('pursuit')};
 
 function startPursuit(){
  pursuit={clock:0,heat:1,bounty:0,bust:0,evade:0,cooldown:0,phase:'chase',settled:false,contact:0,block:null,nextBlock:80};
@@ -415,7 +450,7 @@ function updateChaseCamera(dt){
  if(Math.abs(playerCamera.fov-fov)>.01){playerCamera.fov=fov;playerCamera.updateProjectionMatrix()}
 }
 let lastFrame=performance.now();
-function frame(now){requestAnimationFrame(frame);resizeGame();const dt=Math.min((now-lastFrame)/1000,.05);lastFrame=now;if(running){let remain=dt;while(remain>0&&running){const h=Math.min(remain,1/90);if(mode==='race')raceStep(h);else if(mode==='pursuit')pursuitStep(h);else step(h);remain-=h}}else if(screen==='results'&&race&&bots.some(b=>b.finish===null)){let remain=dt*4;while(remain>0){const h=Math.min(remain,1/45);race.clock+=h;updateBots(h,false);remain-=h}renderResults()}updateChaseCamera(dt);if(mode==='pursuit')updatePursuitHUD();$('mph').textContent=Math.round(Math.abs(v)*2.23694);$('time').textContent=format(elapsed);$('best').textContent=best?format(best):'--:--.--';$('surface').textContent=off?'OFF ROAD':'ASPHALT';$('nitro').style.width=(nitro*100)+'%';drawMap();renderer.clear(true,true,true);renderer.render(scene,camera);renderer.clearDepth();renderer.render(playerScene,playerCamera)}
+function frame(now){requestAnimationFrame(frame);resizeGame();const dt=Math.min((now-lastFrame)/1000,.05);lastFrame=now;if(running){let remain=dt;while(remain>0&&running){const h=Math.min(remain,1/90);if(mode==='race')raceStep(h);else if(mode==='pursuit')pursuitStep(h);else step(h);remain-=h}}else if(screen==='results'&&race&&activeRivals().some(b=>b.finish===null)){let remain=dt*4;while(remain>0){const h=Math.min(remain,1/45);race.clock+=h;updateBots(h,false);remain-=h}renderResults()}updateChaseCamera(dt);if(mode==='pursuit')updatePursuitHUD();$('mph').textContent=Math.round(Math.abs(v)*2.23694);$('time').textContent=format(elapsed);$('best').textContent=best?format(best):'--:--.--';$('surface').textContent=off?'OFF ROAD':'ASPHALT';$('nitro').style.width=(nitro*100)+'%';drawMap();renderer.clear(true,true,true);renderer.render(scene,camera);renderer.clearDepth();renderer.render(playerScene,playerCamera)}
 // CSS owns the canvas's display dimensions; Three.js owns its pixel buffer.
 // Synchronize both cameras to the actual world element, not stale window sizes.
 const world=$('world'),canvas=renderer.domElement;
@@ -436,5 +471,5 @@ addEventListener('resize',resizeGame);
 if(window.visualViewport)window.visualViewport.addEventListener('resize',resizeGame);
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(resizeGame).observe(world);
 resizeGame();
-showMenu();$('start').disabled=false;$('trial').disabled=false;$('pursuit-start').disabled=false;$('garage-open').disabled=false;$('start').textContent='QUICK RACE';requestAnimationFrame(frame);
+showMenu();$('start').disabled=false;$('trial').disabled=false;$('pursuit-start').disabled=false;$('garage-open').disabled=false;$('career-open').disabled=false;$('start').textContent='QUICK RACE';requestAnimationFrame(frame);
 }
