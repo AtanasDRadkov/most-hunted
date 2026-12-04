@@ -4,7 +4,7 @@ An original, mobile-first 3D arcade street-racing game inspired by the spirit of
 
 ## V0.1 — Driving prototype
 - Industrial Loop: closed 3D circuit, daytime industrial surroundings, original silver coupe.
-- Touch steering, gas, brake, nitrous; optional automatic acceleration.
+- Touch steering, gas, brake, nitrous; optional automatic acceleration. Holding nitrous also accelerates, so two thumbs are enough. Brake takes priority.
 - Keyboard: WASD / arrows, Shift = nitrous, Esc = pause, R = restart time trial.
 - In-game reset puts you back on the road and invalidates the current lap. Best valid lap is saved locally.
 - Chase camera, speedometer (mph), minimap and rechargeable nitrous.

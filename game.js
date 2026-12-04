@@ -103,7 +103,7 @@ function resetCar(full){const p=full?samples[0]:nearest(x,z).p;x=p.x;z=p.z;headi
 function pause(){if(!running)return;running=false;clear();$('subtitle').textContent='Paused · Industrial Loop';$('start').textContent='RESUME';$('menu').classList.remove('hidden')}
 $('pause').onclick=pause;$('reset').onclick=()=>{if(running)resetCar(false)};
 $('start').onclick=()=>{if(!started){resetCar(true);started=true}$('menu').classList.add('hidden');running=true;clear();lastFrame=performance.now()};
-function step(dt){const braking=input.brake,gas=(input.gas||$('auto').checked)&&!braking,turn=(input.right?1:0)-(input.left?1:0);
+function step(dt){const braking=input.brake,gas=(input.gas||input.boost||$('auto').checked)&&!braking,turn=(input.right?1:0)-(input.left?1:0);
 let n=nearest(x,z);off=Math.abs(n.offset)>W;boosting=input.boost&&gas&&nitro>.003&&v>8&&!off;
 if(boosting)nitro=Math.max(0,nitro-dt*.23);else if(!input.boost)nitro=Math.min(1,nitro+dt*.055);
 const max=boosting?78:61;const accel=gas?(13.5*(1-Math.min(Math.abs(v)/max,.95))+(boosting?7:0)):0;
