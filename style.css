@@ -164,3 +164,6 @@ body.garage-open,body.garage-open #game{touch-action:pan-y}
 .map-destination:disabled,#map-clear:disabled{opacity:.4}
 @media(orientation:portrait){.hub-map-content{grid-template-columns:1fr;gap:8px}#full-city-map{width:min(100%,51dvh)}.hub-map-shell{max-width:430px}.map-legend{margin-bottom:4px}.map-destination{padding:7px}}
 @media(orientation:landscape) and (max-height:420px){.race-menu .brand h1{font-size:36px}.menu-actions .secondary{padding:6px;margin-top:4px}.menu-actions .primary{padding:8px}.map-destination{padding:6px;margin:3px 0}.map-legend{margin-bottom:3px}.hub-map-shell .garage-header{margin-bottom:5px}#map-clear{padding:6px}}
+
+/* V0.7.1 reverse indicator fits the compact speed panel. */
+.pedal.brake{font-size:11px;letter-spacing:0}

@@ -2,6 +2,12 @@
 
 An original, mobile-first 3D arcade street-racing game inspired by the spirit of 2000s street racers. No EA assets or code.
 
+## V0.7.1 — Driving fixes
+- Rounded city intersection curbs with matching drivable asphalt and smoothly curved civilian traffic turns.
+- Player-centered, heading-up minimap in every mode; the expanded city map remains north-up.
+- Hold brake at rest to reverse (maximum approximately 25 mph); steer naturally in reverse and use gas to return to forward drive. Speedometer shows R.
+- Elevated oval contact shadows avoid coplanar road surfaces and reduce flicker.
+
 ## V0.7 — Persistent city hub
 - Continue Game enters Free Roam at the last saved on-road position; existing cash, cars and career progress remain intact. Saves periodically and when leaving Free Roam.
 - Tap the minimap to open the paused full city map; select a garage or event marker or destination button to set street-based GPS. Clear GPS outside timed routes.
