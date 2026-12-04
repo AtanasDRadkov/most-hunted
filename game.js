@@ -37,11 +37,61 @@ for(const x of [-.72,.72]){box(.41,.14,.05,red,x,.79,-2.17,car);box(.42,.13,.05,
 const frontWheels=[],wheels=[];for(const x of [-.96,.96])for(const z of [-1.36,1.37]){const holder=new T.Group();holder.position.set(x,.35,z);car.add(holder);if(z>0)frontWheels.push(holder);const spin=new T.Group();holder.add(spin);const tire=new T.Mesh(new T.CylinderGeometry(.36,.36,.25,16),rubber);tire.rotation.z=Math.PI/2;spin.add(tire);const rim=new T.Mesh(new T.CylinderGeometry(.22,.22,.263,10),metal);rim.rotation.z=Math.PI/2;spin.add(rim);wheels.push(spin)}
 const shadow=new T.Mesh(new T.PlaneGeometry(2.8,5.1),new T.MeshBasicMaterial({color:0x111111,transparent:true,opacity:.25,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.04;car.add(shadow);
 const boostFlames=[];for(const x of [-.65,.65]){const f=new T.Mesh(new T.ConeGeometry(.13,.85,8),new T.MeshBasicMaterial({color:0x65cfff,transparent:true,opacity:.85}));f.rotation.x=-Math.PI/2;f.position.set(x,.38,-2.55);f.visible=false;car.add(f);boostFlames.push(f)}
-const input={left:false,right:false,gas:false,brake:false,boost:false};const keys=new Set(),pointer=new Map();const buttons=[...document.querySelectorAll('[data-control]')];const mapping={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',Space:'brake',ShiftLeft:'boost',ShiftRight:'boost'};
+const input={left:false,right:false,gas:false,brake:false,boost:false};
+const keys=new Set(),pointer=new Map(),touchBank=new Map(),touchTools=new Map();
+const buttons=[...document.querySelectorAll('[data-control]')];
+const mapping={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',Space:'brake',ShiftLeft:'boost',ShiftRight:'boost'};
 function refresh(){for(const k of Object.keys(input))input[k]=[...keys].some(c=>mapping[c]===k)||[...pointer.values()].includes(k);for(const b of buttons)b.classList.toggle('active',input[b.dataset.control])}
-function clear(){keys.clear();pointer.clear();refresh()}
-for(const b of buttons){b.addEventListener('pointerdown',e=>{if(!running)return;e.preventDefault();b.setPointerCapture(e.pointerId);pointer.set(e.pointerId,b.dataset.control);refresh()});for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,e=>{pointer.delete(e.pointerId);refresh()})}
-addEventListener('keydown',e=>{if(mapping[e.code]&&running){e.preventDefault();keys.add(e.code);refresh()}if(e.code==='Escape'&&!e.repeat)pause();if(e.code==='KeyR'&&running&&!e.repeat)resetCar(true)});addEventListener('keyup',e=>{keys.delete(e.code);refresh()});addEventListener('blur',()=>{if(running)pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)pause()});document.addEventListener('contextmenu',e=>e.preventDefault());
+function clear(){keys.clear();pointer.clear();touchBank.clear();touchTools.clear();refresh()}
+const bank=k=>k==='left'||k==='right'?'steer':'pedals';
+const controlAt=(x,y)=>document.elementFromPoint(x,y)?.closest('[data-control]');
+const toolAt=(x,y)=>document.elementFromPoint(x,y)?.closest('#reset,#pause');
+const touchId=t=>'touch:'+t.identifier;
+const opts={capture:true,passive:false};
+// Explicit non-passive touch events on iOS prevent long-press selection,
+// double-tap zoom and browser pinch gestures while retaining each finger.
+document.addEventListener('touchstart',e=>{
+ if(!running)return;
+ if(e.cancelable)e.preventDefault();
+ for(const t of e.changedTouches){
+  const id=touchId(t),b=controlAt(t.clientX,t.clientY),tool=toolAt(t.clientX,t.clientY);
+  if(b){const k=b.dataset.control;pointer.set(id,k);touchBank.set(id,bank(k))}
+  else if(tool)touchTools.set(id,tool);
+ }
+ refresh();
+},opts);
+document.addEventListener('touchmove',e=>{
+ if(!running)return;if(e.cancelable)e.preventDefault();
+ for(const t of e.changedTouches){
+  const id=touchId(t),b=controlAt(t.clientX,t.clientY);
+  if(touchBank.has(id)&&b&&bank(b.dataset.control)===touchBank.get(id))pointer.set(id,b.dataset.control);
+ }
+ refresh();
+},opts);
+function finishTouch(e){
+ if(!running&&!touchBank.size&&!touchTools.size)return;
+ if(e.cancelable)e.preventDefault();
+ const actions=[];
+ for(const t of e.changedTouches){
+  const id=touchId(t),tool=touchTools.get(id);
+  if(e.type==='touchend'&&tool&&toolAt(t.clientX,t.clientY)===tool)actions.push(tool);
+  pointer.delete(id);touchBank.delete(id);touchTools.delete(id);
+ }
+ refresh();for(const tool of actions)if(running)tool.click();
+}
+document.addEventListener('touchend',finishTouch,opts);
+document.addEventListener('touchcancel',finishTouch,opts);
+for(const ev of ['gesturestart','gesturechange','gestureend'])document.addEventListener(ev,e=>{if(running&&e.cancelable)e.preventDefault()},opts);
+for(const ev of ['contextmenu','selectstart','dragstart','dblclick'])document.addEventListener(ev,e=>{if(running&&e.cancelable)e.preventDefault()},opts);
+// Touch input is handled above; pointer events remain for mouse and pen.
+for(const b of buttons){
+ b.addEventListener('pointerdown',e=>{if(!running||e.pointerType==='touch'||e.button!==0)return;e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}pointer.set('ptr:'+e.pointerId,b.dataset.control);refresh()});
+ for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,e=>{if(e.pointerType==='touch')return;pointer.delete('ptr:'+e.pointerId);refresh()});
+}
+addEventListener('keydown',e=>{if(mapping[e.code]&&running){e.preventDefault();keys.add(e.code);refresh()}if(e.code==='Escape'&&!e.repeat)pause();if(e.code==='KeyR'&&running&&!e.repeat)resetCar(true)});
+addEventListener('keyup',e=>{keys.delete(e.code);refresh()});
+addEventListener('blur',()=>{if(running)pause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)pause()});
 function read(key,fallback){try{return localStorage.getItem(key)??fallback}catch{return fallback}}
 function save(key,val){try{localStorage.setItem(key,String(val))}catch{}}
 $('auto').checked=read('mh-auto','0')==='1';$('auto').onchange=()=>save('mh-auto',$('auto').checked?'1':'0');
@@ -72,6 +122,6 @@ if(noticeTime>0){noticeTime-=dt;if(noticeTime<=0)$('notice').textContent=''}
 const map=$('map'),ctx=map.getContext('2d');function drawMap(){const s=.27,cx=map.width/2,cy=map.height/2;ctx.clearRect(0,0,map.width,map.height);ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();samples.forEach((p,i)=>i?ctx.lineTo(cx+p.x*s,cy+p.z*s):ctx.moveTo(cx+p.x*s,cy+p.z*s));ctx.closePath();ctx.strokeStyle='#66737b';ctx.lineWidth=6;ctx.stroke();ctx.strokeStyle='#b9c3c8';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#f6b34e';ctx.fillRect(cx+samples[0].x*s-2,cy+samples[0].z*s-2,4,4);ctx.save();ctx.translate(cx+x*s,cy+z*s);ctx.rotate(-heading);ctx.beginPath();ctx.moveTo(0,6);ctx.lineTo(-3.5,-3);ctx.lineTo(3.5,-3);ctx.closePath();ctx.fillStyle='#75d4ff';ctx.fill();ctx.restore()}
 const desired=new T.Vector3(),look=new T.Vector3();let lastFrame=performance.now();
 function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-lastFrame)/1000,.05);lastFrame=now;if(running){let remain=dt;while(remain>0){const h=Math.min(remain,1/90);step(h);remain-=h}}const dist=9+Math.max(v,0)*.045;desired.set(x-Math.sin(heading)*dist,4.2+Math.max(v,0)*.018,z-Math.cos(heading)*dist);camera.position.lerp(desired,1-Math.exp(-dt*6));look.set(x+Math.sin(heading)*5,1.25,z+Math.cos(heading)*5);camera.lookAt(look);const fov=64+Math.max(v,0)*.12;if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*4);camera.updateProjectionMatrix()}$('mph').textContent=Math.round(Math.abs(v)*2.23694);$('time').textContent=format(elapsed);$('best').textContent=best?format(best):'--:--.--';$('surface').textContent=off?'OFF ROAD':'ASPHALT';$('nitro').style.width=(nitro*100)+'%';drawMap();renderer.render(scene,camera)}
-addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()});
+function resizeGame(){const w=$('world').clientWidth,h=$('world').clientHeight;if(!w||!h)return;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}addEventListener('resize',resizeGame);if(window.visualViewport)window.visualViewport.addEventListener('resize',resizeGame);resizeGame();
 resetCar(true);$('notice').textContent='';$('start').disabled=false;$('start').textContent='START DRIVING';requestAnimationFrame(frame);
 }

@@ -1,1 +1,41 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#151a20;color:#f5f3ee;font-family:system-ui,-apple-system,sans-serif;overscroll-behavior:none}button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}#game,#world,#hud,.overlay{position:absolute;inset:0}#world canvas{display:block;width:100%;height:100%;touch-action:none}#hud{pointer-events:none;padding:calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 12px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 12px);display:flex;flex-direction:column;justify-content:space-between}.top,.bottom{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.bottom{align-items:flex-end}.panel,#map,.toolbar button{background:#121921db;border:1px solid #ffffff25;border-radius:9px;box-shadow:0 3px 12px #0003}.panel{padding:8px 12px;font-variant-numeric:tabular-nums}.panel small{font-size:10px;letter-spacing:1px;color:#c1cbd1}.lap{font-size:16px;letter-spacing:1px;font-weight:700}#time{font-size:21px;font-weight:800}#map{width:126px;height:88px}.toolbar{display:flex;gap:6px}.toolbar button{width:42px;height:42px;font-size:25px;pointer-events:auto}.steering,.pedals>div{display:flex;gap:8px}.pedals{display:flex;flex-direction:column;align-items:flex-end;gap:7px}.pedal{pointer-events:auto;background:#1b252dda;border:1px solid #ffffff58;border-radius:13px;width:clamp(53px,11vw,89px);height:clamp(53px,13vh,76px);font-size:40px;line-height:1;box-shadow:0 4px 0 #0005}.pedal.active{background:#d8e2e9b5;color:#121921;transform:translateY(2px);box-shadow:none}.pedal.brake,.pedal.gas,.pedal.boost{font-size:12px;font-weight:800;letter-spacing:.6px}.pedal.brake{background:#6d2d28da}.pedal.gas{background:#295b44da}.pedal.boost{background:#215c82da;height:42px}.pedal.active{filter:brightness(1.65)}.speed{text-align:center;min-width:102px;padding:5px 12px}.speed b{font-size:38px;line-height:1}.nitro{height:5px;background:#ffffff22;border-radius:5px;margin:5px 0;overflow:hidden}.nitro i{display:block;height:100%;width:100%;background:#70d3ff;transition:width .1s}#notice{position:absolute;top:29%;left:50%;transform:translateX(-50%);font-size:clamp(14px,3vw,24px);font-weight:900;letter-spacing:1px;text-align:center;text-shadow:0 2px 6px #000;background:#111b;border-radius:8px;padding:7px 12px;white-space:nowrap}#notice:empty{display:none}.overlay{display:grid;place-items:center;background:linear-gradient(90deg,#10161de8,#10161d8a);padding:12px;overflow:auto;z-index:5}.overlay.hidden{display:none}.menu-card{width:min(460px,100%);padding:12px 24px;text-align:left}.kicker,.version{font-size:11px;letter-spacing:2px;color:#c4cdd1}h1{font-size:clamp(48px,10vw,83px);line-height:.79;margin:15px 0 18px;font-weight:1000;font-style:italic;letter-spacing:-4px}h1 em{color:#f6b34e}.menu-card p{margin:10px 0}.primary{background:#f6b34e;color:#171b20;font-size:16px;font-weight:900;letter-spacing:1px;border-radius:8px;padding:14px 24px;width:min(100%,310px)}.primary:disabled{opacity:.5}.setting{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px}.setting input{width:19px;height:19px;accent-color:#f6b34e}.help{font-size:12px;color:#c4cdd1;line-height:1.45}#error{color:#ffb4a5;font-size:12px}.version{display:block}@media(orientation:portrait){#map{width:100px;height:70px}.panel{padding:7px}.speed{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 102px);left:50%;transform:translateX(-50%)}.pedal{width:60px;height:66px}.pedal.boost{height:44px}.menu-card{text-align:center}.setting{justify-content:center}}@media(max-height:380px) and (orientation:landscape){.menu-card{padding:2px 20px}h1{font-size:48px;margin:9px 0}.menu-card p{margin:6px 0}.primary{padding:10px}.setting{margin-top:7px}.help{font-size:11px}.version{font-size:9px}}
+/* V0.1.2: reserve the center of the screen for the car and road. */
+html,body,#game,#world,#hud,#world canvas{touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
+#game{position:fixed;inset:0;overflow:hidden}
+#hud{padding: max(7px,env(safe-area-inset-top)) max(9px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom)) max(9px,env(safe-area-inset-left))}
+.top{gap:6px;align-items:flex-start}
+.top-left,.top-right{display:flex;align-items:flex-start;gap:7px;min-width:0}
+.top-right{justify-content:flex-end}
+.timing{padding:6px 9px;white-space:nowrap}
+.timing>small:first-child{font-size:8px;letter-spacing:.7px}
+.timing .lap{font-size:13px}
+#time{font-size:18px}
+.timing small{font-size:9px}
+#map{width:91px;height:64px;flex-shrink:0}
+.speed{position:static;transform:none;min-width:82px;padding:5px 8px;white-space:nowrap;align-self:flex-start}
+.speed b{font-size:26px}
+.speed small{font-size:8px;letter-spacing:.4px}
+.speed>small{display:block}
+.speed .nitro{margin:3px 0;height:4px}
+.toolbar{gap:5px}
+.toolbar button{width:33px;height:33px;font-size:20px}
+.bottom{gap:0}
+.steering,.pedals>div{gap:7px}
+.pedal{width:clamp(60px,10vw,86px);height:clamp(53px,18dvh,76px);-webkit-touch-callout:none;touch-action:none}
+.pedal.active{transform:none}
+.pedal.boost{height:36px}
+#notice{top:31%;font-size:clamp(12px,2.6vw,19px);max-width:90%;white-space:normal}
+@media(orientation:landscape) and (max-height:420px){
+ .timing{padding:4px 7px}.timing>small:first-child{display:none}
+ .timing .lap{font-size:12px}#time{font-size:17px}
+ #map{width:75px;height:53px}.speed{padding:4px 7px}
+ .speed b{font-size:25px}.speed>small:first-child{display:none}
+ .pedal{height:clamp(48px,18dvh,66px)}
+}
+@media(orientation:portrait){
+ .top-left{flex-direction:column;gap:5px}
+ .top-right{flex-direction:column;align-items:flex-end;gap:5px}
+ #map{width:87px;height:61px}.speed{align-self:flex-end;min-width:90px}
+ .toolbar button{width:40px;height:40px}
+ .pedal{width:65px;height:66px}.pedal.boost{height:42px}
+}
