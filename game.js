@@ -20,7 +20,7 @@ function targetPace(samples,length,distance,base){const a=trackPose(samples,leng
 
 function init(T){
 const scene=new T.Scene();scene.background=new T.Color(0xb6c6cb);scene.fog=new T.Fog(0xb6c6cb,130,420);
-const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;$('world').appendChild(renderer.domElement);
+const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight,false);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;$('world').appendChild(renderer.domElement);
 const camera=new T.PerspectiveCamera(65,innerWidth/innerHeight,.2,650);
 scene.add(new T.HemisphereLight(0xe0edff,0x867652,2.05));const sun=new T.DirectionalLight(0xffe2b1,2.25);sun.position.set(-90,130,45);scene.add(sun);
 const mat=(c,rough=.85)=>new T.MeshStandardMaterial({color:c,roughness:rough});
@@ -252,7 +252,26 @@ function updateChaseCamera(dt){
  if(Math.abs(playerCamera.fov-fov)>.01){playerCamera.fov=fov;playerCamera.updateProjectionMatrix()}
 }
 let lastFrame=performance.now();
-function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-lastFrame)/1000,.05);lastFrame=now;if(running){let remain=dt;while(remain>0&&running){const h=Math.min(remain,1/90);if(mode==='race')raceStep(h);else step(h);remain-=h}}else if(screen==='results'&&race&&bots.some(b=>b.finish===null)){let remain=dt*4;while(remain>0){const h=Math.min(remain,1/45);race.clock+=h;updateBots(h,false);remain-=h}renderResults()}updateChaseCamera(dt);$('mph').textContent=Math.round(Math.abs(v)*2.23694);$('time').textContent=format(elapsed);$('best').textContent=best?format(best):'--:--.--';$('surface').textContent=off?'OFF ROAD':'ASPHALT';$('nitro').style.width=(nitro*100)+'%';drawMap();renderer.clear(true,true,true);renderer.render(scene,camera);renderer.clearDepth();renderer.render(playerScene,playerCamera)}
-function resizeGame(){const w=$('world').clientWidth,h=$('world').clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();playerCamera.aspect=w/h;playerCamera.updateProjectionMatrix()}addEventListener('resize',resizeGame);if(window.visualViewport)window.visualViewport.addEventListener('resize',resizeGame);resizeGame();
+function frame(now){requestAnimationFrame(frame);resizeGame();const dt=Math.min((now-lastFrame)/1000,.05);lastFrame=now;if(running){let remain=dt;while(remain>0&&running){const h=Math.min(remain,1/90);if(mode==='race')raceStep(h);else step(h);remain-=h}}else if(screen==='results'&&race&&bots.some(b=>b.finish===null)){let remain=dt*4;while(remain>0){const h=Math.min(remain,1/45);race.clock+=h;updateBots(h,false);remain-=h}renderResults()}updateChaseCamera(dt);$('mph').textContent=Math.round(Math.abs(v)*2.23694);$('time').textContent=format(elapsed);$('best').textContent=best?format(best):'--:--.--';$('surface').textContent=off?'OFF ROAD':'ASPHALT';$('nitro').style.width=(nitro*100)+'%';drawMap();renderer.clear(true,true,true);renderer.render(scene,camera);renderer.clearDepth();renderer.render(playerScene,playerCamera)}
+// CSS owns the canvas's display dimensions; Three.js owns its pixel buffer.
+// Synchronize both cameras to the actual world element, not stale window sizes.
+const world=$('world'),canvas=renderer.domElement;
+canvas.style.removeProperty('width');canvas.style.removeProperty('height');
+let renderedWidth=0,renderedHeight=0,renderedDpr=0;
+function resizeGame(){
+ const w=world.clientWidth,h=world.clientHeight,dpr=Math.min(window.devicePixelRatio||1,1.6);
+ if(!w||!h)return;
+ if(w===renderedWidth&&h===renderedHeight&&dpr===renderedDpr)return;
+ if(dpr!==renderedDpr)renderer.setPixelRatio(dpr);
+ renderer.setSize(w,h,false);
+ renderer.setViewport(0,0,w,h);
+ renderer.setScissorTest(false);
+ for(const cam of [camera,playerCamera]){cam.aspect=w/h;cam.updateProjectionMatrix()}
+ renderedWidth=w;renderedHeight=h;renderedDpr=dpr;
+}
+addEventListener('resize',resizeGame);
+if(window.visualViewport)window.visualViewport.addEventListener('resize',resizeGame);
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(resizeGame).observe(world);
+resizeGame();
 showMenu();$('start').disabled=false;$('trial').disabled=false;$('start').textContent='QUICK RACE';requestAnimationFrame(frame);
 }
