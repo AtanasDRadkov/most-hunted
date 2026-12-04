@@ -39,3 +39,21 @@ html,body,#game,#world,#hud,#world canvas{touch-action:none;overscroll-behavior:
  .toolbar button{width:40px;height:40px}
  .pedal{width:65px;height:66px}.pedal.boost{height:42px}
 }
+
+/* V0.2 racing HUD and compact landscape menus. */
+[hidden]{display:none!important}
+#race-position{font-size:12px;color:#f6b34e;font-weight:800;line-height:1.15;margin:2px 0}
+#rank{font-size:19px}#race-position span{font-size:10px;color:#c1cbd1}
+.race-menu,.results-card{width:min(690px,100%);display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center}
+.menu-actions{min-width:0}.bank{font-size:11px;letter-spacing:1px;color:#c4cdd1;margin:7px 0}.bank strong{font-size:20px;color:#f6b34e;margin-left:6px}
+.secondary{display:block;width:100%;margin-top:7px;padding:10px 12px;border:1px solid #ffffff4a;border-radius:8px;background:#202a33;color:#fff;font-weight:800;font-size:13px;letter-spacing:.5px}
+.menu-actions .primary{width:100%;max-width:none;margin-top:8px}
+.difficulty{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#c4cdd1;gap:8px}
+.difficulty select{font:inherit;color:#f5f3ee;background:#202a33;border:1px solid #ffffff4a;border-radius:6px;padding:6px 9px;min-width:105px}
+.overlay{padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.menu-card h2{font-size:clamp(26px,6vw,46px);font-style:italic;line-height:1;margin:9px 0}
+#finish-reward{font-weight:900;font-size:32px;color:#f6b34e}#finish-cash{font-size:12px;letter-spacing:1px;color:#c4cdd1}
+.result-row{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;padding:7px 8px;border-bottom:1px solid #ffffff25;font-size:13px;font-variant-numeric:tabular-nums}
+.result-row.you{color:#f6b34e;background:#f6b34e12}.result-actions{display:flex;align-items:stretch;gap:7px;margin-top:12px}.result-actions button{flex:1;width:auto;font-size:11px;padding:9px 8px;margin:0}
+@media(orientation:portrait){.race-menu,.results-card{grid-template-columns:1fr;gap:12px;max-width:420px}.difficulty{max-width:100%}.brand h1{margin:10px 0}.results-card{text-align:left}}
+@media(orientation:landscape) and (max-height:340px){.race-menu,.results-card{gap:14px;padding:4px 12px}.menu-actions .help{display:none}.bank{margin:3px 0}.menu-actions .setting{margin-top:5px}.secondary{padding:7px 9px}.menu-actions .primary{padding:9px}.result-row{padding:5px 7px}.result-actions{margin-top:8px}}
