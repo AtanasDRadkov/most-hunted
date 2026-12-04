@@ -22,10 +22,10 @@ for(let i=0;i<12;i++)for(let j=0;j<2;j++)if((i+j)%2===0)stripe(j,-6.6+i*1.2,1.18
 function nearest(x,z){let best=Infinity,index=0;for(let i=0;i<N;i++){let p=samples[i],dx=x-p.x,dz=z-p.z,d=dx*dx+dz*dz;if(d<best){best=d;index=i}}const p=samples[index];return{index,offset:(x-p.x)*p.nx+(z-p.z)*p.nz,distance:Math.sqrt(best),p}}
 let seed=9231;function rnd(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
 const buildingMats=[mat(0x828a8a),mat(0x9e9b8e),mat(0xa5a9a4),mat(0x86776a),mat(0x647479)];const windowMat=mat(0x4b626c,.5),roofMat=mat(0x515c5c),doorMat=mat(0x46505a);
-for(let i=0;i<135;i++){const x=(rnd()-.5)*465,z=(rnd()-.5)*465,w=9+rnd()*13,d=8+rnd()*18,h=5+rnd()*19;const dist=nearest(x,z).distance;if(dist<22+Math.hypot(w,d)/2)continue;const b=buildingMats[Math.floor(rnd()*buildingMats.length)];box(w,h,d,b,x,h/2,z);box(w+.4,.35,d+.4,roofMat,x,h+.175,z);for(let floor=1;floor<h-1;floor+=3.6){for(let xx=-w/2+2;xx<w/2-1;xx+=3.7){box(1.7,1.2,.06,windowMat,x+xx,floor+1,z+d/2+.04)}}box(Math.min(w*.4,4),2.8,.08,doorMat,x,1.4,z-d/2-.04)}
-const trunk=mat(0x66503b),leaves=[mat(0x506347),mat(0x617348),mat(0x435e49)];const treeGeo=new T.IcosahedronGeometry(2.6,0);for(let i=0;i<150;i++){const x=(rnd()-.5)*560,z=(rnd()-.5)*560;if(nearest(x,z).distance<12||Math.abs(x)<190&&Math.abs(z)<175)continue;box(.45,3,.45,trunk,x,1.5,z);const t=new T.Mesh(treeGeo,leaves[i%3]);t.position.set(x,4,z);t.scale.set(1,1.25+rnd()*.5,1);scene.add(t)}
+for(let i=0;i<135;i++){const x=(rnd()-.5)*465,z=(rnd()-.5)*465,w=9+rnd()*13,d=8+rnd()*18,h=5+rnd()*19;const dist=nearest(x,z).distance;if(dist<32+Math.hypot(w+.4,d+.4)/2)continue;const b=buildingMats[Math.floor(rnd()*buildingMats.length)];box(w,h,d,b,x,h/2,z);box(w+.4,.35,d+.4,roofMat,x,h+.175,z);for(let floor=1;floor<h-1;floor+=3.6){for(let xx=-w/2+2;xx<w/2-1;xx+=3.7){box(1.7,1.2,.06,windowMat,x+xx,floor+1,z+d/2+.04)}}box(Math.min(w*.4,4),2.8,.08,doorMat,x,1.4,z-d/2-.04)}
+const trunk=mat(0x66503b),leaves=[mat(0x506347),mat(0x617348),mat(0x435e49)];const treeGeo=new T.IcosahedronGeometry(2.6,0);for(let i=0;i<150;i++){const x=(rnd()-.5)*560,z=(rnd()-.5)*560;if(nearest(x,z).distance<32||Math.abs(x)<190&&Math.abs(z)<175)continue;box(.45,3,.45,trunk,x,1.5,z);const t=new T.Mesh(treeGeo,leaves[i%3]);t.position.set(x,4,z);t.scale.set(1,1.25+rnd()*.5,1);scene.add(t)}
 const poleMat=mat(0x626c70),lampMat=new T.MeshBasicMaterial({color:0xf5e7bd});
-for(let i=12;i<N;i+=20){const p=samples[i];for(const side of [-1,1]){const x=p.x+p.nx*10.3*side,z=p.z+p.nz*10.3*side;box(.16,6,.16,poleMat,x,3,z);const arm=box(.12,.14,2.5,poleMat,x-p.nx*side*1.1,6,z-p.nz*side*1.1);arm.rotation.y=Math.atan2(p.nx,p.nz);box(.55,.17,.5,lampMat,x-p.nx*side*2.1,5.9,z-p.nz*side*2.1)}}
+for(let i=12;i<N;i+=20){const p=samples[i];for(const side of [-1,1]){const x=p.x+p.nx*29*side,z=p.z+p.nz*29*side;box(.16,6,.16,poleMat,x,3,z);const arm=box(.12,.14,2.5,poleMat,x-p.nx*side*1.1,6,z-p.nz*side*1.1);arm.rotation.y=Math.atan2(p.nx,p.nz);box(.55,.17,.5,lampMat,x-p.nx*side*2.1,5.9,z-p.nz*side*2.1)}}
 // Batch static scenery into instanced meshes to keep mobile draw calls low.
 const groups=new Map();for(const o of [...scene.children]){if(!o.isMesh||o.geometry.type!=='BoxGeometry')continue;const p=o.geometry.parameters;o.updateMatrix();const m=o.matrix.clone().scale(new T.Vector3(p.width,p.height,p.depth));if(!groups.has(o.material))groups.set(o.material,[]);groups.get(o.material).push(m);scene.remove(o);o.geometry.dispose()}
 const unit=new T.BoxGeometry(1,1,1);for(const [m,matrices] of groups){const batch=new T.InstancedMesh(unit,m,matrices.length);matrices.forEach((matrix,i)=>batch.setMatrixAt(i,matrix));batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();scene.add(batch)}
@@ -99,7 +99,7 @@ let x=0,z=0,heading=0,v=0,steer=0,nitro=1,running=false,started=false,lap=1,elap
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 function format(t){const cs=Math.floor(t*100);return String(Math.floor(cs/6000)).padStart(2,'0')+':'+String(Math.floor(cs/100)%60).padStart(2,'0')+'.'+String(cs%100).padStart(2,'0')}
 function message(s,t=2){$('notice').textContent=s;noticeTime=t}
-function resetCar(full){const p=full?samples[0]:nearest(x,z).p;x=p.x;z=p.z;heading=Math.atan2(p.tx,p.tz);v=0;steer=0;nitro=1;clear();lastIndex=nearest(x,z).index;if(full){lap=1;elapsed=0;progress=0;lapValid=true;message('DRIVE!',1.5)}else{lapValid=false;message('CAR RESET · LAP INVALID',2)}car.position.set(x,0,z);car.rotation.y=heading;camera.position.set(x-Math.sin(heading)*9,4.4,z-Math.cos(heading)*9);camera.lookAt(x,1.2,z);$('lap').textContent=lap}
+function resetCar(full){const p=full?samples[0]:nearest(x,z).p;x=p.x;z=p.z;heading=Math.atan2(p.tx,p.tz);v=0;steer=0;nitro=1;clear();lastIndex=nearest(x,z).index;if(full){lap=1;elapsed=0;progress=0;lapValid=true;message('DRIVE!',1.5)}else{lapValid=false;message('CAR RESET · LAP INVALID',2)}car.position.set(x,0,z);car.rotation.y=heading;camera.position.set(x-Math.sin(heading)*9.5,4.8,z-Math.cos(heading)*9.5);camera.lookAt(x+Math.sin(heading)*4,1.2,z+Math.cos(heading)*4);$('lap').textContent=lap}
 function pause(){if(!running)return;running=false;clear();$('subtitle').textContent='Paused · Industrial Loop';$('start').textContent='RESUME';$('menu').classList.remove('hidden')}
 $('pause').onclick=pause;$('reset').onclick=()=>{if(running)resetCar(false)};
 $('start').onclick=()=>{if(!started){resetCar(true);started=true}$('menu').classList.add('hidden');running=true;clear();lastFrame=performance.now()};
@@ -120,8 +120,20 @@ car.position.set(x,.025,z);car.rotation.y=heading;for(const w of wheels)w.rotati
 if(noticeTime>0){noticeTime-=dt;if(noticeTime<=0)$('notice').textContent=''}
 }
 const map=$('map'),ctx=map.getContext('2d');function drawMap(){const s=.27,cx=map.width/2,cy=map.height/2;ctx.clearRect(0,0,map.width,map.height);ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();samples.forEach((p,i)=>i?ctx.lineTo(cx+p.x*s,cy+p.z*s):ctx.moveTo(cx+p.x*s,cy+p.z*s));ctx.closePath();ctx.strokeStyle='#66737b';ctx.lineWidth=6;ctx.stroke();ctx.strokeStyle='#b9c3c8';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#f6b34e';ctx.fillRect(cx+samples[0].x*s-2,cy+samples[0].z*s-2,4,4);ctx.save();ctx.translate(cx+x*s,cy+z*s);ctx.rotate(-heading);ctx.beginPath();ctx.moveTo(0,6);ctx.lineTo(-3.5,-3);ctx.lineTo(3.5,-3);ctx.closePath();ctx.fillStyle='#75d4ff';ctx.fill();ctx.restore()}
-const desired=new T.Vector3(),look=new T.Vector3();let lastFrame=performance.now();
-function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-lastFrame)/1000,.05);lastFrame=now;if(running){let remain=dt;while(remain>0){const h=Math.min(remain,1/90);step(h);remain-=h}}const dist=9+Math.max(v,0)*.045;desired.set(x-Math.sin(heading)*dist,4.2+Math.max(v,0)*.018,z-Math.cos(heading)*dist);camera.position.lerp(desired,1-Math.exp(-dt*6));look.set(x+Math.sin(heading)*5,1.25,z+Math.cos(heading)*5);camera.lookAt(look);const fov=64+Math.max(v,0)*.12;if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*4);camera.updateProjectionMatrix()}$('mph').textContent=Math.round(Math.abs(v)*2.23694);$('time').textContent=format(elapsed);$('best').textContent=best?format(best):'--:--.--';$('surface').textContent=off?'OFF ROAD':'ASPHALT';$('nitro').style.width=(nitro*100)+'%';drawMap();renderer.render(scene,camera)}
+// Locked chase camera: no world-space lag, so even a sharp turn or
+// off-road correction cannot leave the car behind or outside the frame.
+let cameraSpeed=0;
+function updateChaseCamera(dt){
+ cameraSpeed+=(Math.max(v,0)-cameraSpeed)*(1-Math.exp(-dt*5));
+ const distance=9.5+cameraSpeed*.024,height=4.8+cameraSpeed*.014;
+ const fx=Math.sin(heading),fz=Math.cos(heading);
+ camera.position.set(x-fx*distance,height,z-fz*distance);
+ camera.lookAt(x+fx*4,1.2,z+fz*4);
+ const fov=62+cameraSpeed*.09;
+ if(Math.abs(camera.fov-fov)>.01){camera.fov=fov;camera.updateProjectionMatrix()}
+}
+let lastFrame=performance.now();
+function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-lastFrame)/1000,.05);lastFrame=now;if(running){let remain=dt;while(remain>0){const h=Math.min(remain,1/90);step(h);remain-=h}}updateChaseCamera(dt);$('mph').textContent=Math.round(Math.abs(v)*2.23694);$('time').textContent=format(elapsed);$('best').textContent=best?format(best):'--:--.--';$('surface').textContent=off?'OFF ROAD':'ASPHALT';$('nitro').style.width=(nitro*100)+'%';drawMap();renderer.render(scene,camera)}
 function resizeGame(){const w=$('world').clientWidth,h=$('world').clientHeight;if(!w||!h)return;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}addEventListener('resize',resizeGame);if(window.visualViewport)window.visualViewport.addEventListener('resize',resizeGame);resizeGame();
 resetCar(true);$('notice').textContent='';$('start').disabled=false;$('start').textContent='START DRIVING';requestAnimationFrame(frame);
 }
