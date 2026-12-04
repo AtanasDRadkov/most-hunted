@@ -2,6 +2,12 @@
 
 An original, mobile-first 3D arcade street-racing game inspired by the spirit of 2000s street racers. No EA assets or code.
 
+## V0.7 — Persistent city hub
+- Continue Game enters Free Roam at the last saved on-road position; existing cash, cars and career progress remain intact. Saves periodically and when leaving Free Roam.
+- Tap the minimap to open the paused full city map; select a garage or event marker or destination button to set street-based GPS. Clear GPS outside timed routes.
+- Stop at a green garage marker and tap the context button to enter the actual garage, then exit to the same street. Yellow event markers launch timed city routes directly; finish and continue roaming at the destination.
+- Original Quick Race, pursuit, Blacklist and time trial remain menu shortcuts. City police and competitive city races are not implemented yet.
+
 ## V0.6 — Rockridge City
 - Free Roam: a connected grid, perimeter highway, four named areas plus downtown, eight civilian cars, building and traffic contact, two safehouse markers. Stop near a green marker and tap the house button to return to the menu.
 - Three timed city routes with sequential yellow checkpoint rings, saved personal bests, and a one-time cash prize for beating each target.

@@ -145,3 +145,22 @@ body.garage-open,body.garage-open #game{touch-action:pan-y}
 .city-route strong,.city-route small{display:block}.city-route small{font-size:10px;color:#c4cdd1;margin-top:3px}
 #city-reward{color:#f6b34e}
 @media(orientation:portrait){.city-menu-card{grid-template-columns:1fr;gap:12px}}
+
+/* V0.7 persistent city hub, touch-friendly map. */
+#map-open{background:none;padding:0;pointer-events:auto;flex-shrink:0;border-radius:9px;line-height:0}
+#map-open:not(:disabled){border:1px solid #75d4ff80}
+#map-open:disabled{pointer-events:none}
+#map-open #map{display:block}
+#safehouse:not(:disabled){background:#244d45;color:#9ae1d2}
+#city-map{background:#111820f7;touch-action:pan-y;overflow:auto}
+.hub-map-shell{width:min(900px,100%);padding:4px 8px;margin:auto}
+.hub-map-content{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:13px;align-items:center}
+#full-city-map{width:min(100%,calc((100dvh - 80px)*640/520));height:auto;justify-self:center;background:#182129;border-radius:8px;display:block;touch-action:manipulation;aspect-ratio:640/520}
+#map-location,#map-destination{color:#a1e1c9;font-size:12px;font-weight:800}
+#map-destination{color:#75d4ff;margin-bottom:7px}
+.map-legend{display:flex;flex-wrap:wrap;gap:7px;font-size:10px;color:#c4cdd1;margin-bottom:7px}
+.map-destination{display:block;width:100%;text-align:left;background:#26313b;border:1px solid #ffffff25;border-radius:6px;font-weight:700;font-size:12px;padding:8px;margin:4px 0}
+.map-destination.selected{border-color:#75d4ff;color:#75d4ff}
+.map-destination:disabled,#map-clear:disabled{opacity:.4}
+@media(orientation:portrait){.hub-map-content{grid-template-columns:1fr;gap:8px}#full-city-map{width:min(100%,51dvh)}.hub-map-shell{max-width:430px}.map-legend{margin-bottom:4px}.map-destination{padding:7px}}
+@media(orientation:landscape) and (max-height:420px){.race-menu .brand h1{font-size:36px}.menu-actions .secondary{padding:6px;margin-top:4px}.menu-actions .primary{padding:8px}.map-destination{padding:6px;margin:3px 0}.map-legend{margin-bottom:3px}.hub-map-shell .garage-header{margin-bottom:5px}#map-clear{padding:6px}}
